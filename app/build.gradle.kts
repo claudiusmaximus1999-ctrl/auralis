@@ -11,8 +11,8 @@ android {
         applicationId = "com.auralis.player"
         minSdk = 24
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
     }
 
     buildTypes {
@@ -37,5 +37,6 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.recyclerview:recyclerview:1.3.2")
+    implementation("androidx.palette:palette:1.0.0")
     implementation("com.google.guava:guava:33.2.1-android")
 }

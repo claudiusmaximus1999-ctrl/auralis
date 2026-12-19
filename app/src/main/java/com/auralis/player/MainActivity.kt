@@ -1,19 +1,26 @@
 package com.auralis.player
 
 import android.Manifest
+import android.animation.ArgbEvaluator
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.drawable.GradientDrawable
 import android.media.audiofx.AudioEffect
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.HapticFeedbackConstants
 import android.view.View
+import android.view.animation.LinearInterpolator
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.SeekBar
@@ -22,16 +29,20 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import androidx.palette.graphics.Palette
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
+import java.util.Calendar
 
 class MainActivity : AppCompatActivity() {
 
@@ -43,6 +54,7 @@ class MainActivity : AppCompatActivity() {
     private var drillTitle: String? = null
     private var drillTracks: List<Track>? = null
     private var query = ""
+    private var gridMode = false
     private val adapter = RowAdapter()
 
     // ---- player state ----
@@ -62,15 +74,31 @@ class MainActivity : AppCompatActivity() {
         ovSleep.text = "Sleep: off"
     }
 
+    private val defaultColor = 0xFF2A0B5E.toInt()
+    private val baseColor = 0xFF0B0615.toInt()
+    private var overlayColor = defaultColor
+    private var lastArtId = -2L
+    private var obPermanentDenied = false
+    private lateinit var spin: ObjectAnimator
+    private lateinit var pulse: ObjectAnimator
+
     // ---- views ----
+    private lateinit var listView: RecyclerView
     private lateinit var status: TextView
+    private lateinit var stats: TextView
     private lateinit var tabs: List<TextView>
     private lateinit var overlay: View
+    private lateinit var onboard: View
+    private lateinit var obBody: TextView
+    private lateinit var obAllow: TextView
     private lateinit var miniArt: ImageView
+    private lateinit var miniFill: View
+    private lateinit var miniEq: VisualizerView
     private lateinit var nowTitle: TextView
     private lateinit var nowArtist: TextView
     private lateinit var miniPlay: TextView
     private lateinit var ovArt: ImageView
+    private lateinit var ovViz: VisualizerView
     private lateinit var ovTitle: TextView
     private lateinit var ovArtist: TextView
     private lateinit var ovSeek: SeekBar
@@ -89,7 +117,7 @@ class MainActivity : AppCompatActivity() {
             } else if (drillTracks != null) {
                 drillTracks = null
                 drillTitle = null
-                refresh()
+                refresh(animate = true)
             }
             updateBack()
         }
@@ -99,9 +127,19 @@ class MainActivity : AppCompatActivity() {
         get() = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
         else Manifest.permission.READ_EXTERNAL_STORAGE
 
+    private fun hasAudio() =
+        ContextCompat.checkSelfPermission(this, audioPermission) == PackageManager.PERMISSION_GRANTED
+
     private val askAudio =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) loadTracks() else status.text = "Allow audio access to see your music."
+            if (granted) {
+                onboard.visibility = View.GONE
+                pulse.cancel()
+                loadTracks()
+                askNotificationsIfNeeded()
+            } else {
+                showOnboarding(afterDenial = true)
+            }
         }
     private val askNotif =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -109,16 +147,21 @@ class MainActivity : AppCompatActivity() {
     private val ticker = object : Runnable {
         override fun run() {
             val c = controller
-            if (c != null && !userSeeking) {
+            if (c != null) {
                 val d = c.duration
+                val p = c.currentPosition
                 if (d > 0) {
-                    ovSeek.max = d.toInt()
-                    ovSeek.progress = c.currentPosition.toInt()
-                    ovDur.text = RowAdapter.format(d)
+                    miniFill.pivotX = 0f
+                    miniFill.scaleX = (p.toFloat() / d).coerceIn(0f, 1f)
+                    if (!userSeeking) {
+                        ovSeek.max = d.toInt()
+                        ovSeek.progress = p.toInt()
+                        ovDur.text = RowAdapter.format(d)
+                    }
                 }
-                ovPos.text = RowAdapter.format(c.currentPosition)
+                if (!userSeeking) ovPos.text = RowAdapter.format(p)
             }
-            ui.postDelayed(this, 500)
+            ui.postDelayed(this, 400)
         }
     }
 
@@ -131,13 +174,21 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         onBackPressedDispatcher.addCallback(this, backCallback)
 
+        listView = findViewById(R.id.list)
         status = findViewById(R.id.status)
+        stats = findViewById(R.id.stats)
         overlay = findViewById(R.id.overlay)
+        onboard = findViewById(R.id.onboard)
+        obBody = findViewById(R.id.obBody)
+        obAllow = findViewById(R.id.obAllow)
         miniArt = findViewById(R.id.miniArt)
+        miniFill = findViewById(R.id.miniFill)
+        miniEq = findViewById(R.id.miniEq)
         nowTitle = findViewById(R.id.nowTitle)
         nowArtist = findViewById(R.id.nowArtist)
         miniPlay = findViewById(R.id.miniPlay)
         ovArt = findViewById(R.id.ovArt)
+        ovViz = findViewById(R.id.ovViz)
         ovTitle = findViewById(R.id.ovTitle)
         ovArtist = findViewById(R.id.ovArtist)
         ovSeek = findViewById(R.id.ovSeek)
@@ -149,9 +200,27 @@ class MainActivity : AppCompatActivity() {
         ovSpeed = findViewById(R.id.ovSpeed)
         ovSleep = findViewById(R.id.ovSleep)
 
-        findViewById<RecyclerView>(R.id.list).apply {
-            layoutManager = LinearLayoutManager(this@MainActivity)
-            adapter = this@MainActivity.adapter
+        miniEq.barCount = 5
+        ovViz.barCount = 32
+        listView.adapter = adapter
+        findViewById<TextView>(R.id.greeting).text = greeting()
+        applyOverlayBackground(defaultColor)
+
+        // vinyl that spins while music plays
+        spin = ObjectAnimator.ofFloat(ovArt, View.ROTATION, 0f, 360f).apply {
+            duration = 18_000
+            interpolator = LinearInterpolator()
+            repeatCount = ValueAnimator.INFINITE
+        }
+        // breathing logo on the permission screen
+        pulse = ObjectAnimator.ofPropertyValuesHolder(
+            findViewById<View>(R.id.obLogo),
+            android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.18f),
+            android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.18f)
+        ).apply {
+            duration = 900
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.REVERSE
         }
 
         findViewById<EditText>(R.id.search).addTextChangedListener(object : TextWatcher {
@@ -166,19 +235,21 @@ class MainActivity : AppCompatActivity() {
         tabs = listOf(R.id.tab0, R.id.tab1, R.id.tab2, R.id.tab3).map { findViewById<TextView>(it) }
         tabs.forEachIndexed { i, v ->
             v.setOnClickListener {
+                it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                 tab = i
                 drillTracks = null
                 drillTitle = null
-                refresh()
+                refresh(animate = true)
             }
         }
         status.setOnClickListener {
             if (drillTracks != null) {
                 drillTracks = null
                 drillTitle = null
-                refresh()
+                refresh(animate = true)
             }
         }
+        findViewById<View>(R.id.shuffleAll).setOnClickListener { shuffleAll() }
 
         findViewById<View>(R.id.miniBar).setOnClickListener {
             overlay.visibility = View.VISIBLE
@@ -190,7 +261,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         val togglePlay = View.OnClickListener {
-            controller?.let { if (it.isPlaying) it.pause() else it.play() }
+            it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            controller?.let { c -> if (c.isPlaying) c.pause() else c.play() }
         }
         miniPlay.setOnClickListener(togglePlay)
         ovPlay.setOnClickListener(togglePlay)
@@ -246,9 +318,28 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
+        obAllow.setOnClickListener {
+            if (obPermanentDenied) {
+                startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                        .setData(Uri.fromParts("package", packageName, null))
+                )
+            } else {
+                askAudio.launch(audioPermission)
+            }
+        }
+
         pendingUri = intent?.data
-        highlightTabs()
-        ensurePermissions()
+        refresh()
+
+        // Ask for audio access the moment the app opens.
+        if (hasAudio()) {
+            loadTracks()
+            askNotificationsIfNeeded()
+        } else {
+            showOnboarding(afterDenial = false)
+            askAudio.launch(audioPermission)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -258,6 +349,13 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        // Came back from system settings after granting access?
+        if (hasAudio() && onboard.visibility == View.VISIBLE) {
+            onboard.visibility = View.GONE
+            pulse.cancel()
+            loadTracks()
+            askNotificationsIfNeeded()
+        }
         val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
         val f = MediaController.Builder(this, token).buildAsync()
         controllerFuture = f
@@ -279,33 +377,67 @@ class MainActivity : AppCompatActivity() {
         super.onStop()
     }
 
-    private fun ensurePermissions() {
+    override fun onDestroy() {
+        spin.cancel()
+        pulse.cancel()
+        ui.removeCallbacks(sleepRunnable)
+        super.onDestroy()
+    }
+
+    // ---------------- permissions ----------------
+
+    private fun showOnboarding(afterDenial: Boolean) {
+        onboard.visibility = View.VISIBLE
+        if (!pulse.isStarted) pulse.start()
+        if (afterDenial) {
+            obPermanentDenied = !ActivityCompat.shouldShowRequestPermissionRationale(this, audioPermission)
+            if (obPermanentDenied) {
+                obBody.text = "Audio access is turned off. Open settings, tap Permissions, and allow Music and audio."
+                obAllow.text = "Open settings"
+            } else {
+                obBody.text = "Without access Auralis can't see your songs. Tap below and choose Allow."
+                obAllow.text = "Allow access"
+            }
+        }
+    }
+
+    private fun askNotificationsIfNeeded() {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED
         ) askNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
-
-        if (ContextCompat.checkSelfPermission(this, audioPermission) == PackageManager.PERMISSION_GRANTED)
-            loadTracks() else askAudio.launch(audioPermission)
     }
 
     private fun loadTracks() {
-        status.text = "Scanning…"
+        status.text = "Scanning your music…"
         Thread {
             val list = AudioScanner.scan(this)
             runOnUiThread {
                 allTracks = list
                 byId = list.associateBy { it.id }
-                refresh()
+                stats.text = "${list.size} songs · ${list.map { it.artist }.toSet().size} artists · " +
+                    "${list.map { it.album }.toSet().size} albums"
+                refresh(animate = true)
             }
         }.start()
+    }
+
+    private fun greeting(): String {
+        val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        return when {
+            h < 5 -> "Late night vibes 🌙"
+            h < 12 -> "Good morning ☀️"
+            h < 18 -> "Good afternoon 🎧"
+            else -> "Good evening 🌆"
+        }
     }
 
     // ---------------- list building ----------------
 
     private fun highlightTabs() {
         tabs.forEachIndexed { i, v ->
-            v.setTextColor(if (i == tab) 0xFFFF4DA6.toInt() else 0xFF9E8FBF.toInt())
+            v.setBackgroundResource(if (i == tab) R.drawable.bg_btn_grad else R.drawable.bg_chip)
+            v.setTextColor(if (i == tab) 0xFFFFFFFF.toInt() else 0xFF9E8FBF.toInt())
         }
     }
 
@@ -313,10 +445,11 @@ class MainActivity : AppCompatActivity() {
         title = t.title,
         sub = "${t.artist} • ${RowAdapter.format(t.durationMs)}",
         artTrack = t,
+        trackId = t.id,
         onClick = { playFromList(index) }
     )
 
-    private fun refresh() {
+    private fun refresh(animate: Boolean = false) {
         highlightTabs()
         val q = query.trim().lowercase()
         fun matches(t: Track) = q.isEmpty() ||
@@ -326,17 +459,25 @@ class MainActivity : AppCompatActivity() {
 
         val rows = ArrayList<Row>()
         val drilled = drillTracks
+        val wantGrid = drilled == null && tab != 0
+        if (wantGrid != gridMode || listView.layoutManager == null) {
+            gridMode = wantGrid
+            adapter.grid = wantGrid
+            listView.layoutManager =
+                if (wantGrid) GridLayoutManager(this, 2) else LinearLayoutManager(this)
+        }
+
         if (drilled != null) {
             val list = drilled.filter { matches(it) }
             playable = list
             list.forEachIndexed { i, t -> rows.add(trackRow(t, i)) }
-            status.text = "‹ Back   ${drillTitle ?: ""} · ${list.size} songs"
+            status.text = "‹ Back    ${drillTitle ?: ""} · ${list.size} songs"
         } else {
             val base = allTracks.filter { matches(it) }
             if (tab == 0) {
                 playable = base
                 base.forEachIndexed { i, t -> rows.add(trackRow(t, i)) }
-                status.text = "${base.size} songs"
+                status.text = if (allTracks.isEmpty() && hasAudio()) "No audio files found" else "${base.size} songs"
             } else {
                 val groups: Map<String, List<Track>> = when (tab) {
                     1 -> base.groupBy { it.album }
@@ -345,17 +486,18 @@ class MainActivity : AppCompatActivity() {
                 }
                 for ((key, list) in groups.toSortedMap(String.CASE_INSENSITIVE_ORDER)) {
                     val name = if (tab == 3) key.substringAfterLast('/') else key
-                    val sub = if (tab == 3) "${list.size} songs · $key" else "${list.size} songs"
-                    rows.add(Row(name, sub, list.first()) {
+                    val sub = if (tab == 3) "${list.size} songs" else "${list.size} songs"
+                    rows.add(Row(name, sub, list.first(), null) {
                         drillTitle = name
                         drillTracks = list
-                        refresh()
+                        refresh(animate = true)
                     })
                 }
                 status.text = "${rows.size} ${listOf("", "albums", "artists", "folders")[tab]}"
             }
         }
         adapter.submit(rows)
+        if (animate) listView.scheduleLayoutAnimation()
         updateBack()
     }
 
@@ -384,6 +526,18 @@ class MainActivity : AppCompatActivity() {
         c.play()
     }
 
+    private fun shuffleAll() {
+        val c = controller ?: return
+        if (allTracks.isEmpty()) {
+            Toast.makeText(this, "No songs yet", Toast.LENGTH_SHORT).show()
+            return
+        }
+        c.shuffleModeEnabled = true
+        c.setMediaItems(allTracks.map { toItem(it) }, allTracks.indices.random(), 0L)
+        c.prepare()
+        c.play()
+    }
+
     private fun playSingle(uri: Uri) {
         val c = controller ?: run { pendingUri = uri; return }
         c.setMediaItem(MediaItem.fromUri(uri))
@@ -391,21 +545,65 @@ class MainActivity : AppCompatActivity() {
         c.play()
     }
 
+    private fun applyOverlayBackground(color: Int) {
+        overlayColor = color
+        overlay.background =
+            GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(color, baseColor))
+    }
+
+    private fun animateOverlayColor(target: Int) {
+        ValueAnimator.ofObject(ArgbEvaluator(), overlayColor, target).apply {
+            duration = 600
+            addUpdateListener { applyOverlayBackground(it.animatedValue as Int) }
+            start()
+        }
+    }
+
     private fun refreshNowPlaying() {
         val c = controller ?: return
         val md = c.mediaMetadata
         val track = c.currentMediaItem?.mediaId?.toLongOrNull()?.let { byId[it] }
-        val title = md.title ?: "Nothing playing"
-        val artist = md.artist ?: ""
-        nowTitle.text = title
-        nowArtist.text = artist
-        ovTitle.text = title
-        ovArtist.text = artist
-        if (ovArt.tag != "${track?.id}_512") ArtLoader.load(this, track, ovArt, 512)
-        if (miniArt.tag != "${track?.id}_160") ArtLoader.load(this, track, miniArt, 160)
-        val symbol = if (c.isPlaying) "⏸" else "▶"
+        val playing = c.isPlaying
+
+        nowTitle.text = md.title ?: "Nothing playing"
+        nowArtist.text = md.artist ?: "Tap a song to start"
+        ovTitle.text = md.title ?: "Nothing playing"
+        ovArtist.text = md.artist ?: ""
+
+        val artId = track?.id ?: -1L
+        if (artId != lastArtId) {
+            lastArtId = artId
+            ArtLoader.load(this, track, ovArt, 512)
+            ArtLoader.load(this, track, miniArt, 160)
+            if (track != null) {
+                ArtLoader.bitmap(this, track, 256) { bmp ->
+                    if (bmp != null) {
+                        Palette.from(bmp).generate { p ->
+                            val picked = p?.getDarkVibrantColor(p.getDarkMutedColor(defaultColor)) ?: defaultColor
+                            animateOverlayColor(picked)
+                        }
+                    } else {
+                        animateOverlayColor(defaultColor)
+                    }
+                }
+            } else {
+                animateOverlayColor(defaultColor)
+            }
+        }
+
+        val symbol = if (playing) "⏸" else "▶"
         miniPlay.text = symbol
         ovPlay.text = symbol
+        miniEq.active = playing
+        ovViz.active = playing
+        adapter.setPlaying(track?.id, playing)
+
+        if (playing) {
+            if (!spin.isStarted) spin.start() else if (spin.isPaused) spin.resume()
+        } else if (spin.isRunning) {
+            spin.pause()
+        }
+
         ovShuffle.alpha = if (c.shuffleModeEnabled) 1f else 0.4f
         ovRepeat.text = if (c.repeatMode == Player.REPEAT_MODE_ONE) "🔂" else "🔁"
         ovRepeat.alpha = if (c.repeatMode == Player.REPEAT_MODE_OFF) 0.4f else 1f

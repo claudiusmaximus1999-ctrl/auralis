@@ -35,6 +35,18 @@ object ArtLoader {
         }
     }
 
+    /** Hands back the raw bitmap (used to pick colors for the Now Playing screen). */
+    fun bitmap(ctx: Context, t: Track, sizePx: Int, cb: (Bitmap?) -> Unit) {
+        val app = ctx.applicationContext
+        val key = "${t.id}_$sizePx"
+        cache.get(key)?.let { cb(it); return }
+        pool.execute {
+            val b = decode(app, t, sizePx)
+            if (b != null) cache.put(key, b)
+            main.post { cb(b) }
+        }
+    }
+
     private fun decode(ctx: Context, t: Track, sizePx: Int): Bitmap? = try {
         if (Build.VERSION.SDK_INT >= 29) {
             ctx.contentResolver.loadThumbnail(t.uri, Size(sizePx, sizePx), null)

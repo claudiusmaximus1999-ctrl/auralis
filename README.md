@@ -15,3 +15,8 @@ Or locally (Android Studio / JDK 17 + Android SDK): `gradle assembleRelease` -> 
 ## v1.1 features
 Tabs (Songs / Albums / Artists / Folders), search, album art, mini player + full Now Playing screen,
 seek, shuffle, repeat, playback speed, sleep timer, system equalizer shortcut, new gradient waveform icon.
+
+## v1.2
+Launch-time permission screen, dancing visualizer bars, spinning vinyl art, colors taken from album art,
+album/artist/folder cards, animated list, floating mini player with progress, Shuffle all, greeting header.
+Note: visualizer bars are an animation synced to play/pause (not real audio analysis).

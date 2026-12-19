@@ -11,32 +11,72 @@
         android:orientation="vertical">
 
         <TextView
+            android:id="@+id/greeting"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:padding="16dp"
+            android:paddingStart="20dp"
+            android:paddingTop="14dp"
+            android:paddingEnd="20dp"
+            android:textColor="#FF3D8B"
+            android:textSize="14sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-black"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
             android:text="Auralis"
             android:textColor="#FFFFFF"
-            android:textSize="28sp"
-            android:textStyle="bold" />
+            android:textSize="38sp" />
+
+        <TextView
+            android:id="@+id/stats"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
+            android:textColor="#9E8FBF"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/shuffleAll"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="14dp"
+            android:layout_marginEnd="16dp"
+            android:background="@drawable/bg_btn_grad"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:padding="14dp"
+            android:text="🔀  Shuffle all"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp" />
 
         <EditText
             android:id="@+id/search"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginStart="16dp"
+            android:layout_marginTop="12dp"
             android:layout_marginEnd="16dp"
-            android:hint="Search songs, artists, albums"
+            android:background="@drawable/bg_card"
+            android:hint="🔎  Search songs, artists, albums"
             android:inputType="text"
             android:maxLines="1"
+            android:padding="13dp"
             android:textColor="#FFFFFF"
-            android:textColorHint="#9E8FBF" />
+            android:textColorHint="#8878AC"
+            android:textSize="15sp" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
             android:orientation="horizontal"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp">
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp">
 
             <TextView android:id="@+id/tab0" style="@style/TabText" android:text="Songs" />
             <TextView android:id="@+id/tab1" style="@style/TabText" android:text="Albums" />
@@ -48,69 +88,108 @@
             android:id="@+id/status"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingStart="16dp"
+            android:paddingStart="20dp"
             android:paddingTop="6dp"
-            android:paddingEnd="16dp"
-            android:paddingBottom="6dp"
-            android:textColor="#FF4DA6"
+            android:paddingEnd="20dp"
+            android:paddingBottom="4dp"
+            android:textColor="#FF3D8B"
             android:textSize="13sp" />
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/list"
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1" />
+            android:layout_weight="1"
+            android:clipToPadding="false"
+            android:layoutAnimation="@anim/layout_slide"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp" />
 
-        <!-- mini player -->
+        <!-- floating mini player -->
         <LinearLayout
             android:id="@+id/miniBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="#1E1238"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:padding="10dp">
+            android:layout_margin="10dp"
+            android:background="@drawable/bg_mini"
+            android:orientation="vertical">
 
-            <ImageView
-                android:id="@+id/miniArt"
-                android:layout_width="46dp"
-                android:layout_height="46dp"
-                android:background="@drawable/bg_round"
-                android:clipToOutline="true"
-                android:scaleType="centerCrop" />
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="3dp"
+                android:layout_marginStart="18dp"
+                android:layout_marginTop="1dp"
+                android:layout_marginEnd="18dp"
+                android:background="#33FFFFFF">
+
+                <View
+                    android:id="@+id/miniFill"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/bg_bar_fill"
+                    android:scaleX="0" />
+            </FrameLayout>
 
             <LinearLayout
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="12dp"
-                android:layout_weight="1"
-                android:orientation="vertical">
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="10dp">
+
+                <ImageView
+                    android:id="@+id/miniArt"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="@drawable/bg_round"
+                    android:clipToOutline="true"
+                    android:scaleType="centerCrop" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/nowTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="Nothing playing"
+                        android:textColor="#FFFFFF"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/nowArtist"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="Tap a song to start"
+                        android:textColor="#B9A9E0"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <com.auralis.player.VisualizerView
+                    android:id="@+id/miniEq"
+                    android:layout_width="28dp"
+                    android:layout_height="24dp"
+                    android:layout_marginEnd="6dp" />
 
                 <TextView
-                    android:id="@+id/nowTitle"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="Nothing playing"
+                    android:id="@+id/miniPlay"
+                    android:layout_width="46dp"
+                    android:layout_height="46dp"
+                    android:background="@drawable/bg_circle_btn"
+                    android:gravity="center"
+                    android:text="▶"
                     android:textColor="#FFFFFF"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/nowArtist"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:textColor="#B9A9E0"
-                    android:textSize="12sp" />
+                    android:textSize="20sp" />
             </LinearLayout>
-
-            <TextView
-                android:id="@+id/miniPlay"
-                style="@style/CtrlText"
-                android:text="▶" />
         </LinearLayout>
     </LinearLayout>
 
@@ -119,58 +198,95 @@
         android:id="@+id/overlay"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#120A24"
+        android:background="#0B0615"
         android:clickable="true"
         android:focusable="true"
         android:orientation="vertical"
-        android:padding="20dp"
+        android:paddingStart="20dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="12dp"
         android:visibility="gone">
 
-        <TextView
-            android:id="@+id/ovClose"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:padding="8dp"
-            android:text="⌄  Library"
-            android:textColor="#B388FF"
-            android:textSize="16sp" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <ImageView
-            android:id="@+id/ovArt"
+            <TextView
+                android:id="@+id/ovClose"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:padding="10dp"
+                android:text="⌄"
+                android:textColor="#FFFFFF"
+                android:textSize="26sp" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:letterSpacing="0.2"
+                android:text="NOW PLAYING"
+                android:textColor="#E6DBFF"
+                android:textSize="12sp" />
+
+            <View
+                android:layout_width="46dp"
+                android:layout_height="1dp" />
+        </LinearLayout>
+
+        <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_marginTop="12dp"
-            android:layout_marginBottom="12dp"
-            android:layout_weight="1"
-            android:adjustViewBounds="true"
-            android:background="@drawable/bg_round"
-            android:clipToOutline="true"
-            android:scaleType="fitCenter" />
+            android:layout_weight="1">
+
+            <com.auralis.player.SquareImageView
+                android:id="@+id/ovArt"
+                android:layout_width="260dp"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:background="@drawable/bg_circle_art"
+                android:clipToOutline="true"
+                android:elevation="14dp"
+                android:scaleType="centerCrop" />
+        </FrameLayout>
 
         <TextView
             android:id="@+id/ovTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"
+            android:fontFamily="sans-serif-black"
+            android:gravity="center"
             android:maxLines="2"
+            android:text="Nothing playing"
             android:textColor="#FFFFFF"
-            android:textSize="22sp"
-            android:textStyle="bold" />
+            android:textSize="24sp" />
 
         <TextView
             android:id="@+id/ovArtist"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"
+            android:gravity="center"
             android:maxLines="1"
-            android:textColor="#B9A9E0"
+            android:textColor="#D8CCFF"
             android:textSize="15sp" />
+
+        <com.auralis.player.VisualizerView
+            android:id="@+id/ovViz"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="14dp" />
 
         <SeekBar
             android:id="@+id/ovSeek"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp" />
+            android:layout_marginTop="6dp" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -183,14 +299,14 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="0:00"
-                android:textColor="#9E8FBF" />
+                android:textColor="#B9A9E0" />
 
             <TextView
                 android:id="@+id/ovDur"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="0:00"
-                android:textColor="#9E8FBF" />
+                android:textColor="#B9A9E0" />
         </LinearLayout>
 
         <LinearLayout
@@ -203,10 +319,15 @@
             <TextView android:id="@+id/ovPrev" style="@style/CtrlText" android:text="⏮" />
             <TextView
                 android:id="@+id/ovPlay"
-                style="@style/CtrlText"
+                android:layout_width="76dp"
+                android:layout_height="76dp"
+                android:layout_margin="6dp"
+                android:background="@drawable/bg_circle_btn"
+                android:elevation="8dp"
+                android:gravity="center"
                 android:text="▶"
-                android:textColor="#FF4DA6"
-                android:textSize="40sp" />
+                android:textColor="#FFFFFF"
+                android:textSize="32sp" />
             <TextView android:id="@+id/ovNext" style="@style/CtrlText" android:text="⏭" />
             <TextView android:id="@+id/ovRepeat" style="@style/CtrlText" android:text="🔁" />
         </LinearLayout>
@@ -221,5 +342,60 @@
             <TextView android:id="@+id/ovSleep" style="@style/ChipText" android:text="Sleep: off" />
             <TextView android:id="@+id/ovEq" style="@style/ChipText" android:text="Equalizer" />
         </LinearLayout>
+    </LinearLayout>
+
+    <!-- ============ FIRST-LAUNCH PERMISSION SCREEN ============ -->
+    <LinearLayout
+        android:id="@+id/onboard"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_app"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="32dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/obLogo"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="🎧"
+            android:textSize="84sp" />
+
+        <TextView
+            android:id="@+id/obTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:fontFamily="sans-serif-black"
+            android:gravity="center"
+            android:text="Let Auralis find your music"
+            android:textColor="#FFFFFF"
+            android:textSize="28sp" />
+
+        <TextView
+            android:id="@+id/obBody"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center"
+            android:text="Auralis needs access to the audio files on your phone to build your library. Everything stays on your device."
+            android:textColor="#B9A9E0"
+            android:textSize="15sp" />
+
+        <TextView
+            android:id="@+id/obAllow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="32dp"
+            android:background="@drawable/bg_btn_grad"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:padding="16dp"
+            android:text="Allow access"
+            android:textColor="#FFFFFF"
+            android:textSize="17sp" />
     </LinearLayout>
 </FrameLayout>
