@@ -7,5 +7,8 @@ data class Track(
     val uri: Uri,
     val title: String,
     val artist: String,
+    val album: String,
+    val albumId: Long,
+    val folder: String,
     val durationMs: Long
 )

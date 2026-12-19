@@ -1,78 +1,197 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
     android:fitsSystemWindows="true">
 
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:padding="16dp"
-        android:text="Auralis"
-        android:textColor="#FFFFFF"
-        android:textSize="26sp"
-        android:textStyle="bold" />
-
-    <EditText
-        android:id="@+id/search"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="16dp"
-        android:layout_marginEnd="16dp"
-        android:hint="Search songs or artists"
-        android:inputType="text"
-        android:maxLines="1"
-        android:textColor="#FFFFFF"
-        android:textColorHint="#9E8FBF" />
-
-    <TextView
-        android:id="@+id/status"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingStart="16dp"
-        android:paddingTop="8dp"
-        android:paddingEnd="16dp"
-        android:textColor="#B9A9E0"
-        android:textSize="12sp" />
-
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/list"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
-
+    <!-- ============ LIBRARY ============ -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="#1E1238"
-        android:orientation="vertical"
-        android:padding="12dp">
+        android:layout_height="match_parent"
+        android:orientation="vertical">
 
         <TextView
-            android:id="@+id/nowTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:padding="16dp"
+            android:text="Auralis"
+            android:textColor="#FFFFFF"
+            android:textSize="28sp"
+            android:textStyle="bold" />
+
+        <EditText
+            android:id="@+id/search"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_marginEnd="16dp"
+            android:hint="Search songs, artists, albums"
+            android:inputType="text"
+            android:maxLines="1"
+            android:textColor="#FFFFFF"
+            android:textColorHint="#9E8FBF" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp">
+
+            <TextView android:id="@+id/tab0" style="@style/TabText" android:text="Songs" />
+            <TextView android:id="@+id/tab1" style="@style/TabText" android:text="Albums" />
+            <TextView android:id="@+id/tab2" style="@style/TabText" android:text="Artists" />
+            <TextView android:id="@+id/tab3" style="@style/TabText" android:text="Folders" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="16dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="6dp"
+            android:textColor="#FF4DA6"
+            android:textSize="13sp" />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/list"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <!-- mini player -->
+        <LinearLayout
+            android:id="@+id/miniBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#1E1238"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="10dp">
+
+            <ImageView
+                android:id="@+id/miniArt"
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:background="@drawable/bg_round"
+                android:clipToOutline="true"
+                android:scaleType="centerCrop" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/nowTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Nothing playing"
+                    android:textColor="#FFFFFF"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/nowArtist"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="#B9A9E0"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/miniPlay"
+                style="@style/CtrlText"
+                android:text="▶" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- ============ NOW PLAYING (full screen) ============ -->
+    <LinearLayout
+        android:id="@+id/overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#120A24"
+        android:clickable="true"
+        android:focusable="true"
+        android:orientation="vertical"
+        android:padding="20dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/ovClose"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:padding="8dp"
+            android:text="⌄  Library"
+            android:textColor="#B388FF"
+            android:textSize="16sp" />
+
+        <ImageView
+            android:id="@+id/ovArt"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="12dp"
+            android:layout_weight="1"
+            android:adjustViewBounds="true"
+            android:background="@drawable/bg_round"
+            android:clipToOutline="true"
+            android:scaleType="fitCenter" />
+
+        <TextView
+            android:id="@+id/ovTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"
-            android:maxLines="1"
-            android:text="Nothing playing"
+            android:maxLines="2"
             android:textColor="#FFFFFF"
-            android:textSize="16sp"
+            android:textSize="22sp"
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/nowArtist"
+            android:id="@+id/ovArtist"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
             android:textColor="#B9A9E0"
-            android:textSize="13sp" />
+            android:textSize="15sp" />
 
         <SeekBar
-            android:id="@+id/seek"
+            android:id="@+id/ovSeek"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/ovPos"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="0:00"
+                android:textColor="#9E8FBF" />
+
+            <TextView
+                android:id="@+id/ovDur"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="0:00"
+                android:textColor="#9E8FBF" />
+        </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -80,16 +199,27 @@
             android:gravity="center"
             android:orientation="horizontal">
 
-            <Button android:id="@+id/btnShuffle" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:text="Shuffle" />
-            <Button android:id="@+id/btnPrev" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:text="Prev" />
-            <Button android:id="@+id/btnPlay" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:text="Play" />
-            <Button android:id="@+id/btnNext" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:text="Next" />
-            <Button android:id="@+id/btnRepeat" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:text="Repeat" />
+            <TextView android:id="@+id/ovShuffle" style="@style/CtrlText" android:text="🔀" />
+            <TextView android:id="@+id/ovPrev" style="@style/CtrlText" android:text="⏮" />
+            <TextView
+                android:id="@+id/ovPlay"
+                style="@style/CtrlText"
+                android:text="▶"
+                android:textColor="#FF4DA6"
+                android:textSize="40sp" />
+            <TextView android:id="@+id/ovNext" style="@style/CtrlText" android:text="⏭" />
+            <TextView android:id="@+id/ovRepeat" style="@style/CtrlText" android:text="🔁" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <TextView android:id="@+id/ovSpeed" style="@style/ChipText" android:text="Speed 1.0x" />
+            <TextView android:id="@+id/ovSleep" style="@style/ChipText" android:text="Sleep: off" />
+            <TextView android:id="@+id/ovEq" style="@style/ChipText" android:text="Equalizer" />
         </LinearLayout>
     </LinearLayout>
-</LinearLayout>
+</FrameLayout>
