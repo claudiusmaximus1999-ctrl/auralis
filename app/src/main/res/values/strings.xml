@@ -1,3 +1,90 @@
 <resources>
     <string name="app_name">Auralis</string>
+    <string name="greet_night">Late night vibes 🌙</string>
+    <string name="greet_morning">Good morning ☀️</string>
+    <string name="greet_afternoon">Good afternoon 🎧</string>
+    <string name="greet_evening">Good evening 🌆</string>
+    <string name="shuffle_all">🔀  Shuffle all</string>
+    <string name="search_hint">🔎  Search songs, artists, albums</string>
+    <string name="tab_songs">Songs</string>
+    <string name="tab_albums">Albums</string>
+    <string name="tab_artists">Artists</string>
+    <string name="tab_folders">Folders</string>
+    <string name="tab_playlists">Playlists</string>
+    <string name="stats_fmt">%1$d songs · %2$d artists · %3$d albums</string>
+    <string name="songs_hint_fmt">%d songs · long-press to select</string>
+    <string name="songs_fmt">%d songs</string>
+    <string name="albums_fmt">%d albums</string>
+    <string name="artists_fmt">%d artists</string>
+    <string name="folders_fmt">%d folders</string>
+    <string name="playlists_fmt">%d playlists</string>
+    <string name="scanning">Scanning your music…</string>
+    <string name="no_audio">No audio files found</string>
+    <string name="back_prefix">‹ Back</string>
+    <string name="nothing_playing">Nothing playing</string>
+    <string name="tap_to_start">Tap a song to start</string>
+    <string name="now_playing">NOW PLAYING</string>
+    <string name="speed_fmt">Speed %s×</string>
+    <string name="sleep_off">Sleep: off</string>
+    <string name="sleep_fmt">Sleep: %d min</string>
+    <string name="equalizer">Equalizer</string>
+    <string name="no_eq">No system equalizer found on this phone</string>
+    <string name="no_songs_yet">No songs yet</string>
+    <string name="unknown_artist">Unknown artist</string>
+    <string name="unknown_album">Unknown album</string>
+    <string name="unknown_folder">Unknown folder</string>
+
+    <string name="sort_title">Sort songs</string>
+    <string name="sort_az">Alphabetical (A → Z)</string>
+    <string name="sort_za">Alphabetical (Z → A)</string>
+    <string name="sort_oldest">Oldest to newest</string>
+    <string name="sort_newest">Newest to oldest</string>
+    <string name="sort_shortest">Shortest to longest</string>
+    <string name="sort_longest">Longest to shortest</string>
+    <string name="sort_short_az">A → Z</string>
+    <string name="sort_short_za">Z → A</string>
+    <string name="sort_short_oldest">Oldest</string>
+    <string name="sort_short_newest">Newest</string>
+    <string name="sort_short_shortest">Shortest</string>
+    <string name="sort_short_longest">Longest</string>
+
+    <string name="sel_count">%d selected</string>
+    <string name="sel_all">☑ All</string>
+    <string name="act_add">➕\nAdd to playlist</string>
+    <string name="act_share">↗\nShare</string>
+    <string name="act_delete">🗑\nDelete</string>
+    <string name="act_remove">➖\nRemove</string>
+    <string name="act_add_title">Add to playlist</string>
+
+    <string name="pl_new">New playlist</string>
+    <string name="pl_new_card">＋ New playlist</string>
+    <string name="pl_name_hint">Playlist name</string>
+    <string name="pl_added_fmt">%1$d song(s) added to %2$s</string>
+    <string name="pl_already">Already in %s</string>
+    <string name="pl_removed">Removed from playlist</string>
+    <string name="pl_rename">Rename</string>
+    <string name="pl_rename_title">Rename playlist</string>
+    <string name="pl_delete">Delete playlist</string>
+    <string name="pl_delete_q">Delete this playlist? Your songs stay on your phone.</string>
+
+    <string name="del_title_fmt">Delete %d song(s)?</string>
+    <string name="del_msg">They will be permanently removed from your phone.</string>
+    <string name="del_confirm">Delete</string>
+    <string name="del_done_fmt">%d song(s) deleted</string>
+    <string name="del_cancelled">Nothing was deleted</string>
+    <string name="del_error">Couldn’t delete this file</string>
+    <string name="share_title">Share songs</string>
+
+    <string name="settings_title">Settings</string>
+    <string name="set_whatsapp">Show WhatsApp audio</string>
+    <string name="cancel">Cancel</string>
+    <string name="ok">OK</string>
+
+    <string name="ob_title">Let Auralis find your music</string>
+    <string name="ob_body">Auralis needs access to the audio files on your phone to build your library. Everything stays on your device.</string>
+    <string name="ob_allow">Allow access</string>
+    <string name="ob_denied">Without access Auralis can’t see your songs. Tap below and choose Allow.</string>
+    <string name="ob_denied_perm">Audio access is turned off. Open settings, tap Permissions, and allow Music and audio.</string>
+    <string name="ob_open_settings">Open settings</string>
+    <string name="speed_fmt_default">Speed 1.0×</string>
 </resources>

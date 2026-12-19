@@ -1,0 +1,90 @@
+<resources>
+    <string name="app_name">Auralis</string>
+    <string name="greet_night">Ambiance nocturne 🌙</string>
+    <string name="greet_morning">Bonjour ☀️</string>
+    <string name="greet_afternoon">Bon après-midi 🎧</string>
+    <string name="greet_evening">Bonsoir 🌆</string>
+    <string name="shuffle_all">🔀  Lecture aléatoire</string>
+    <string name="search_hint">🔎  Rechercher titres, artistes, albums</string>
+    <string name="tab_songs">Titres</string>
+    <string name="tab_albums">Albums</string>
+    <string name="tab_artists">Artistes</string>
+    <string name="tab_folders">Dossiers</string>
+    <string name="tab_playlists">Playlists</string>
+    <string name="stats_fmt">%1$d titres · %2$d artistes · %3$d albums</string>
+    <string name="songs_hint_fmt">%d titres · appui long pour sélectionner</string>
+    <string name="songs_fmt">%d titres</string>
+    <string name="albums_fmt">%d albums</string>
+    <string name="artists_fmt">%d artistes</string>
+    <string name="folders_fmt">%d dossiers</string>
+    <string name="playlists_fmt">%d playlists</string>
+    <string name="scanning">Analyse de votre musique…</string>
+    <string name="no_audio">Aucun fichier audio trouvé</string>
+    <string name="back_prefix">‹ Retour</string>
+    <string name="nothing_playing">Aucune lecture</string>
+    <string name="tap_to_start">Touchez un titre pour commencer</string>
+    <string name="now_playing">EN LECTURE</string>
+    <string name="speed_fmt">Vitesse %s×</string>
+    <string name="sleep_off">Minuterie : off</string>
+    <string name="sleep_fmt">Minuterie : %d min</string>
+    <string name="equalizer">Égaliseur</string>
+    <string name="no_eq">Aucun égaliseur système trouvé sur ce téléphone</string>
+    <string name="no_songs_yet">Aucun titre pour l’instant</string>
+    <string name="unknown_artist">Artiste inconnu</string>
+    <string name="unknown_album">Album inconnu</string>
+    <string name="unknown_folder">Dossier inconnu</string>
+
+    <string name="sort_title">Trier les titres</string>
+    <string name="sort_az">Ordre alphabétique (A → Z)</string>
+    <string name="sort_za">Ordre alphabétique (Z → A)</string>
+    <string name="sort_oldest">Du plus ancien au plus récent</string>
+    <string name="sort_newest">Du plus récent au plus ancien</string>
+    <string name="sort_shortest">Du plus court au plus long</string>
+    <string name="sort_longest">Du plus long au plus court</string>
+    <string name="sort_short_az">A → Z</string>
+    <string name="sort_short_za">Z → A</string>
+    <string name="sort_short_oldest">Anciens</string>
+    <string name="sort_short_newest">Récents</string>
+    <string name="sort_short_shortest">Courts</string>
+    <string name="sort_short_longest">Longs</string>
+
+    <string name="sel_count">%d sélectionné(s)</string>
+    <string name="sel_all">☑ Tout</string>
+    <string name="act_add">➕\nAjouter à la playlist</string>
+    <string name="act_share">↗\nPartager</string>
+    <string name="act_delete">🗑\nSupprimer</string>
+    <string name="act_remove">➖\nRetirer</string>
+    <string name="act_add_title">Ajouter à la playlist</string>
+
+    <string name="pl_new">Nouvelle playlist</string>
+    <string name="pl_new_card">＋ Nouvelle playlist</string>
+    <string name="pl_name_hint">Nom de la playlist</string>
+    <string name="pl_added_fmt">%1$d titre(s) ajouté(s) à %2$s</string>
+    <string name="pl_already">Déjà dans %s</string>
+    <string name="pl_removed">Retiré de la playlist</string>
+    <string name="pl_rename">Renommer</string>
+    <string name="pl_rename_title">Renommer la playlist</string>
+    <string name="pl_delete">Supprimer la playlist</string>
+    <string name="pl_delete_q">Supprimer cette playlist ? Vos titres restent sur votre téléphone.</string>
+
+    <string name="del_title_fmt">Supprimer %d titre(s) ?</string>
+    <string name="del_msg">Ils seront définitivement supprimés de votre téléphone.</string>
+    <string name="del_confirm">Supprimer</string>
+    <string name="del_done_fmt">%d titre(s) supprimé(s)</string>
+    <string name="del_cancelled">Rien n’a été supprimé</string>
+    <string name="del_error">Impossible de supprimer ce fichier</string>
+    <string name="share_title">Partager les titres</string>
+
+    <string name="settings_title">Réglages</string>
+    <string name="set_whatsapp">Afficher les audios WhatsApp</string>
+    <string name="cancel">Annuler</string>
+    <string name="ok">OK</string>
+
+    <string name="ob_title">Laissez Auralis trouver votre musique</string>
+    <string name="ob_body">Auralis a besoin d’accéder aux fichiers audio de votre téléphone pour créer votre bibliothèque. Tout reste sur votre appareil.</string>
+    <string name="ob_allow">Autoriser l’accès</string>
+    <string name="ob_denied">Sans accès, Auralis ne peut pas voir vos titres. Touchez le bouton et choisissez Autoriser.</string>
+    <string name="ob_denied_perm">L’accès audio est désactivé. Ouvrez les réglages, touchez Autorisations et autorisez Musique et audio.</string>
+    <string name="ob_open_settings">Ouvrir les réglages</string>
+    <string name="speed_fmt_default">Vitesse 1.0×</string>
+</resources>

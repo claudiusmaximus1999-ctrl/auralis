@@ -3,8 +3,11 @@ package com.auralis.player
 import android.Manifest
 import android.animation.ArgbEvaluator
 import android.animation.ObjectAnimator
+import android.animation.PropertyValuesHolder
 import android.animation.ValueAnimator
+import android.app.RecoverableSecurityException
 import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -15,6 +18,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.MediaStore
 import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
@@ -22,12 +26,15 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.animation.LinearInterpolator
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -46,16 +53,29 @@ import java.util.Calendar
 
 class MainActivity : AppCompatActivity() {
 
+    private val store by lazy { Store(this) }
+
     // ---- library state ----
-    private var allTracks: List<Track> = emptyList()
+    private var scanned: List<Track> = emptyList()      // everything on the phone
+    private var allTracks: List<Track> = emptyList()    // what the user can see (WhatsApp hidden)
     private var byId: Map<Long, Track> = emptyMap()
     private var playable: List<Track> = emptyList()
     private var tab = 0
     private var drillTitle: String? = null
-    private var drillTracks: List<Track>? = null
+    private var drillSource: (() -> List<Track>)? = null
+    private var drillPlaylistId: String? = null
     private var query = ""
     private var gridMode = false
     private val adapter = RowAdapter()
+
+    // ---- selection ----
+    private var selectionMode = false
+    private val selected = LinkedHashSet<Long>()
+
+    // ---- delete ----
+    private var deleting: List<Track> = emptyList()
+    private val legacyQueue = ArrayList<Track>()
+    private val legacyDeleted = HashSet<Long>()
 
     // ---- player state ----
     private var controllerFuture: ListenableFuture<MediaController>? = null
@@ -71,7 +91,7 @@ class MainActivity : AppCompatActivity() {
     private val sleepRunnable = Runnable {
         controller?.pause()
         sleepIdx = 0
-        ovSleep.text = "Sleep: off"
+        ovSleep.setText(R.string.sleep_off)
     }
 
     private val defaultColor = 0xFF2A0B5E.toInt()
@@ -86,7 +106,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var listView: RecyclerView
     private lateinit var status: TextView
     private lateinit var stats: TextView
+    private lateinit var sortBtn: TextView
     private lateinit var tabs: List<TextView>
+    private lateinit var selBar: View
+    private lateinit var selCount: TextView
+    private lateinit var actionBar: View
+    private lateinit var actRemove: View
     private lateinit var overlay: View
     private lateinit var onboard: View
     private lateinit var obBody: TextView
@@ -112,16 +137,19 @@ class MainActivity : AppCompatActivity() {
 
     private val backCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
-            if (overlay.visibility == View.VISIBLE) {
-                overlay.visibility = View.GONE
-            } else if (drillTracks != null) {
-                drillTracks = null
-                drillTitle = null
-                refresh(animate = true)
+            when {
+                selectionMode -> exitSelection()
+                overlay.visibility == View.VISIBLE -> overlay.visibility = View.GONE
+                drillSource != null -> {
+                    clearDrill()
+                    refresh(animate = true)
+                }
             }
             updateBack()
         }
     }
+
+    // ---------------- permissions & result launchers ----------------
 
     private val audioPermission: String
         get() = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
@@ -143,6 +171,25 @@ class MainActivity : AppCompatActivity() {
         }
     private val askNotif =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    private val askWrite =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+            if (ok) startDelete(deleting) else toast(R.string.del_cancelled)
+        }
+
+    private val deleteLauncher =
+        registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
+            if (Build.VERSION.SDK_INT >= 30) {
+                if (res.resultCode == RESULT_OK) finishDelete(deleting) else toast(R.string.del_cancelled)
+            } else {
+                if (res.resultCode == RESULT_OK) {
+                    legacyDeleteNext()
+                } else {
+                    legacyQueue.clear()
+                    finishDelete(deleting.filter { it.id in legacyDeleted })
+                }
+            }
+        }
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -169,6 +216,8 @@ class MainActivity : AppCompatActivity() {
         override fun onEvents(player: Player, events: Player.Events) = refreshNowPlaying()
     }
 
+    // ---------------- lifecycle ----------------
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -177,6 +226,11 @@ class MainActivity : AppCompatActivity() {
         listView = findViewById(R.id.list)
         status = findViewById(R.id.status)
         stats = findViewById(R.id.stats)
+        sortBtn = findViewById(R.id.sortBtn)
+        selBar = findViewById(R.id.selBar)
+        selCount = findViewById(R.id.selCount)
+        actionBar = findViewById(R.id.actionBar)
+        actRemove = findViewById(R.id.actRemove)
         overlay = findViewById(R.id.overlay)
         onboard = findViewById(R.id.onboard)
         obBody = findViewById(R.id.obBody)
@@ -206,17 +260,15 @@ class MainActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.greeting).text = greeting()
         applyOverlayBackground(defaultColor)
 
-        // vinyl that spins while music plays
         spin = ObjectAnimator.ofFloat(ovArt, View.ROTATION, 0f, 360f).apply {
             duration = 18_000
             interpolator = LinearInterpolator()
             repeatCount = ValueAnimator.INFINITE
         }
-        // breathing logo on the permission screen
         pulse = ObjectAnimator.ofPropertyValuesHolder(
             findViewById<View>(R.id.obLogo),
-            android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.18f),
-            android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.18f)
+            PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.18f),
+            PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.18f)
         ).apply {
             duration = 900
             repeatCount = ValueAnimator.INFINITE
@@ -232,25 +284,37 @@ class MainActivity : AppCompatActivity() {
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
         })
 
-        tabs = listOf(R.id.tab0, R.id.tab1, R.id.tab2, R.id.tab3).map { findViewById<TextView>(it) }
+        tabs = listOf(R.id.tab0, R.id.tab1, R.id.tab2, R.id.tab3, R.id.tab4)
+            .map { findViewById<TextView>(it) }
         tabs.forEachIndexed { i, v ->
             v.setOnClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                if (selectionMode) exitSelection()
                 tab = i
-                drillTracks = null
-                drillTitle = null
+                clearDrill()
                 refresh(animate = true)
             }
         }
         status.setOnClickListener {
-            if (drillTracks != null) {
-                drillTracks = null
-                drillTitle = null
+            if (drillSource != null) {
+                if (selectionMode) exitSelection()
+                clearDrill()
                 refresh(animate = true)
             }
         }
         findViewById<View>(R.id.shuffleAll).setOnClickListener { shuffleAll() }
+        findViewById<View>(R.id.settingsBtn).setOnClickListener { showSettings() }
+        sortBtn.setOnClickListener { showSortDialog() }
 
+        // selection bars
+        findViewById<View>(R.id.selClose).setOnClickListener { exitSelection() }
+        findViewById<View>(R.id.selAll).setOnClickListener { selectAll() }
+        findViewById<View>(R.id.actAdd).setOnClickListener { showAddToPlaylist() }
+        findViewById<View>(R.id.actShare).setOnClickListener { shareSelected() }
+        findViewById<View>(R.id.actDelete).setOnClickListener { confirmDelete() }
+        actRemove.setOnClickListener { removeFromPlaylist() }
+
+        // player UI
         findViewById<View>(R.id.miniBar).setOnClickListener {
             overlay.visibility = View.VISIBLE
             updateBack()
@@ -259,7 +323,6 @@ class MainActivity : AppCompatActivity() {
             overlay.visibility = View.GONE
             updateBack()
         }
-
         val togglePlay = View.OnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             controller?.let { c -> if (c.isPlaying) c.pause() else c.play() }
@@ -283,7 +346,7 @@ class MainActivity : AppCompatActivity() {
         ovSpeed.setOnClickListener {
             speedIdx = (speedIdx + 1) % speeds.size
             controller?.setPlaybackSpeed(speeds[speedIdx])
-            ovSpeed.text = "Speed ${speeds[speedIdx]}x"
+            ovSpeed.text = getString(R.string.speed_fmt, speeds[speedIdx].toString())
         }
         ovSleep.setOnClickListener {
             sleepIdx = (sleepIdx + 1) % sleepOptions.size
@@ -291,9 +354,9 @@ class MainActivity : AppCompatActivity() {
             val minutes = sleepOptions[sleepIdx]
             if (minutes > 0) {
                 ui.postDelayed(sleepRunnable, minutes * 60_000L)
-                ovSleep.text = "Sleep: ${minutes}m"
+                ovSleep.text = getString(R.string.sleep_fmt, minutes)
             } else {
-                ovSleep.text = "Sleep: off"
+                ovSleep.setText(R.string.sleep_off)
             }
         }
         findViewById<View>(R.id.ovEq).setOnClickListener {
@@ -304,7 +367,7 @@ class MainActivity : AppCompatActivity() {
             try {
                 startActivity(i)
             } catch (e: ActivityNotFoundException) {
-                Toast.makeText(this, "No system equalizer found on this phone", Toast.LENGTH_LONG).show()
+                toast(R.string.no_eq)
             }
         }
         ovSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -330,6 +393,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         pendingUri = intent?.data
+        updateSortLabel()
         refresh()
 
         // Ask for audio access the moment the app opens.
@@ -349,7 +413,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
-        // Came back from system settings after granting access?
         if (hasAudio() && onboard.visibility == View.VISIBLE) {
             onboard.visibility = View.GONE
             pulse.cancel()
@@ -384,7 +447,34 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    // ---------------- permissions ----------------
+    // ---------------- helpers ----------------
+
+    private fun toast(res: Int) = Toast.makeText(this, res, Toast.LENGTH_SHORT).show()
+    private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private fun greeting(): String {
+        val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        return getString(
+            when {
+                h < 5 -> R.string.greet_night
+                h < 12 -> R.string.greet_morning
+                h < 18 -> R.string.greet_afternoon
+                else -> R.string.greet_evening
+            }
+        )
+    }
+
+    private fun isWhatsApp(t: Track) = t.folder.contains("whatsapp", ignoreCase = true)
+    private fun visible(t: Track) = store.showWhatsApp || !isWhatsApp(t)
+
+    private fun clearDrill() {
+        drillSource = null
+        drillTitle = null
+        drillPlaylistId = null
+    }
+
+    // ---------------- permission screen ----------------
 
     private fun showOnboarding(afterDenial: Boolean) {
         onboard.visibility = View.VISIBLE
@@ -392,11 +482,11 @@ class MainActivity : AppCompatActivity() {
         if (afterDenial) {
             obPermanentDenied = !ActivityCompat.shouldShowRequestPermissionRationale(this, audioPermission)
             if (obPermanentDenied) {
-                obBody.text = "Audio access is turned off. Open settings, tap Permissions, and allow Music and audio."
-                obAllow.text = "Open settings"
+                obBody.setText(R.string.ob_denied_perm)
+                obAllow.setText(R.string.ob_open_settings)
             } else {
-                obBody.text = "Without access Auralis can't see your songs. Tap below and choose Allow."
-                obAllow.text = "Allow access"
+                obBody.setText(R.string.ob_denied)
+                obAllow.setText(R.string.ob_allow)
             }
         }
     }
@@ -408,28 +498,81 @@ class MainActivity : AppCompatActivity() {
         ) askNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
+    // ---------------- loading, filtering, sorting ----------------
+
     private fun loadTracks() {
-        status.text = "Scanning your music…"
+        status.setText(R.string.scanning)
         Thread {
             val list = AudioScanner.scan(this)
             runOnUiThread {
-                allTracks = list
+                scanned = list
                 byId = list.associateBy { it.id }
-                stats.text = "${list.size} songs · ${list.map { it.artist }.toSet().size} artists · " +
-                    "${list.map { it.album }.toSet().size} albums"
+                applyVisibility()
                 refresh(animate = true)
             }
         }.start()
     }
 
-    private fun greeting(): String {
-        val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        return when {
-            h < 5 -> "Late night vibes 🌙"
-            h < 12 -> "Good morning ☀️"
-            h < 18 -> "Good afternoon 🎧"
-            else -> "Good evening 🌆"
-        }
+    private fun applyVisibility() {
+        allTracks = scanned.filter { visible(it) }
+        stats.text = getString(
+            R.string.stats_fmt,
+            allTracks.size,
+            allTracks.map { it.artist }.toSet().size,
+            allTracks.map { it.album }.toSet().size
+        )
+    }
+
+    private fun sortTracks(list: List<Track>): List<Track> = when (store.sortMode) {
+        1 -> list.sortedByDescending { it.title.lowercase() }
+        2 -> list.sortedBy { it.dateAdded }
+        3 -> list.sortedByDescending { it.dateAdded }
+        4 -> list.sortedBy { it.durationMs }
+        5 -> list.sortedByDescending { it.durationMs }
+        else -> list.sortedBy { it.title.lowercase() }
+    }
+
+    private fun sortLabels() = arrayOf(
+        getString(R.string.sort_az), getString(R.string.sort_za),
+        getString(R.string.sort_oldest), getString(R.string.sort_newest),
+        getString(R.string.sort_shortest), getString(R.string.sort_longest)
+    )
+
+    private fun updateSortLabel() {
+        val short = listOf(
+            R.string.sort_short_az, R.string.sort_short_za,
+            R.string.sort_short_oldest, R.string.sort_short_newest,
+            R.string.sort_short_shortest, R.string.sort_short_longest
+        )[store.sortMode.coerceIn(0, 5)]
+        sortBtn.text = "⇅ " + getString(short)
+    }
+
+    private fun showSortDialog() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.sort_title)
+            .setSingleChoiceItems(sortLabels(), store.sortMode) { dialog, which ->
+                store.sortMode = which
+                updateSortLabel()
+                dialog.dismiss()
+                refresh(animate = true)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun showSettings() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.settings_title)
+            .setMultiChoiceItems(
+                arrayOf(getString(R.string.set_whatsapp)),
+                booleanArrayOf(store.showWhatsApp)
+            ) { _, _, checked ->
+                store.showWhatsApp = checked
+                applyVisibility()
+                refresh(animate = true)
+            }
+            .setPositiveButton(R.string.ok, null)
+            .show()
     }
 
     // ---------------- list building ----------------
@@ -446,8 +589,16 @@ class MainActivity : AppCompatActivity() {
         sub = "${t.artist} • ${RowAdapter.format(t.durationMs)}",
         artTrack = t,
         trackId = t.id,
-        onClick = { playFromList(index) }
+        onClick = { if (selectionMode) toggle(t.id) else playFromList(index) },
+        onLongClick = { if (selectionMode) toggle(t.id) else startSelection(t.id) }
     )
+
+    private fun openDrill(title: String, playlistId: String?, source: () -> List<Track>) {
+        drillTitle = title
+        drillPlaylistId = playlistId
+        drillSource = source
+        refresh(animate = true)
+    }
 
     private fun refresh(animate: Boolean = false) {
         highlightTabs()
@@ -458,43 +609,95 @@ class MainActivity : AppCompatActivity() {
             t.album.lowercase().contains(q)
 
         val rows = ArrayList<Row>()
-        val drilled = drillTracks
-        val wantGrid = drilled == null && tab != 0
+        val src = drillSource
+        val wantGrid = src == null && tab != 0
         if (wantGrid != gridMode || listView.layoutManager == null) {
             gridMode = wantGrid
             adapter.grid = wantGrid
             listView.layoutManager =
                 if (wantGrid) GridLayoutManager(this, 2) else LinearLayoutManager(this)
         }
+        sortBtn.visibility = if (wantGrid) View.GONE else View.VISIBLE
 
-        if (drilled != null) {
-            val list = drilled.filter { matches(it) }
+        if (src != null) {
+            val list = sortTracks(src().filter { matches(it) })
             playable = list
             list.forEachIndexed { i, t -> rows.add(trackRow(t, i)) }
-            status.text = "‹ Back    ${drillTitle ?: ""} · ${list.size} songs"
+            status.text = getString(R.string.back_prefix) + "    ${drillTitle ?: ""} · " +
+                getString(R.string.songs_fmt, list.size)
+        } else if (tab == 0) {
+            val base = sortTracks(allTracks.filter { matches(it) })
+            playable = base
+            base.forEachIndexed { i, t -> rows.add(trackRow(t, i)) }
+            status.text = if (allTracks.isEmpty() && hasAudio() && scanned.isNotEmpty())
+                getString(R.string.no_audio)
+            else getString(R.string.songs_hint_fmt, base.size)
+        } else if (tab == 4) {
+            rows.add(
+                Row(
+                    title = getString(R.string.pl_new_card),
+                    sub = "",
+                    artTrack = null,
+                    trackId = null,
+                    onClick = { askPlaylistName(null) { name -> store.create(name); refresh(animate = true) } }
+                )
+            )
+            for (pl in store.playlists) {
+                val first = pl.trackIds.mapNotNull { byId[it] }.firstOrNull { visible(it) }
+                rows.add(
+                    Row(
+                        title = pl.name,
+                        sub = getString(R.string.songs_fmt, pl.trackIds.size),
+                        artTrack = first,
+                        trackId = null,
+                        onClick = {
+                            openDrill(pl.name, pl.id) {
+                                (store.get(pl.id)?.trackIds ?: emptyList<Long>())
+                                    .mapNotNull { byId[it] }.filter { visible(it) }
+                            }
+                        },
+                        onLongClick = { showPlaylistOptions(pl) }
+                    )
+                )
+            }
+            status.text = getString(R.string.playlists_fmt, store.playlists.size)
         } else {
             val base = allTracks.filter { matches(it) }
-            if (tab == 0) {
-                playable = base
-                base.forEachIndexed { i, t -> rows.add(trackRow(t, i)) }
-                status.text = if (allTracks.isEmpty() && hasAudio()) "No audio files found" else "${base.size} songs"
-            } else {
-                val groups: Map<String, List<Track>> = when (tab) {
-                    1 -> base.groupBy { it.album }
-                    2 -> base.groupBy { it.artist }
-                    else -> base.groupBy { it.folder }
-                }
-                for ((key, list) in groups.toSortedMap(String.CASE_INSENSITIVE_ORDER)) {
-                    val name = if (tab == 3) key.substringAfterLast('/') else key
-                    val sub = if (tab == 3) "${list.size} songs" else "${list.size} songs"
-                    rows.add(Row(name, sub, list.first(), null) {
-                        drillTitle = name
-                        drillTracks = list
-                        refresh(animate = true)
-                    })
-                }
-                status.text = "${rows.size} ${listOf("", "albums", "artists", "folders")[tab]}"
+            val groups: Map<String, List<Track>> = when (tab) {
+                1 -> base.groupBy { it.album }
+                2 -> base.groupBy { it.artist }
+                else -> base.groupBy { it.folder }
             }
+            for ((key, list) in groups.toSortedMap(String.CASE_INSENSITIVE_ORDER)) {
+                val name = if (tab == 3) key.substringAfterLast('/') else key
+                rows.add(
+                    Row(
+                        title = name,
+                        sub = getString(R.string.songs_fmt, list.size),
+                        artTrack = list.first(),
+                        trackId = null,
+                        onClick = {
+                            openDrill(name, null) {
+                                allTracks.filter {
+                                    when (tab) {
+                                        1 -> it.album == key
+                                        2 -> it.artist == key
+                                        else -> it.folder == key
+                                    }
+                                }
+                            }
+                        }
+                    )
+                )
+            }
+            status.text = getString(
+                when (tab) {
+                    1 -> R.string.albums_fmt
+                    2 -> R.string.artists_fmt
+                    else -> R.string.folders_fmt
+                },
+                rows.size
+            )
         }
         adapter.submit(rows)
         if (animate) listView.scheduleLayoutAnimation()
@@ -502,7 +705,204 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateBack() {
-        backCallback.isEnabled = overlay.visibility == View.VISIBLE || drillTracks != null
+        backCallback.isEnabled =
+            selectionMode || overlay.visibility == View.VISIBLE || drillSource != null
+    }
+
+    // ---------------- selection ----------------
+
+    private fun startSelection(id: Long) {
+        listView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        selectionMode = true
+        selected.clear()
+        selected.add(id)
+        updateSelectionUi()
+    }
+
+    private fun toggle(id: Long) {
+        if (!selected.remove(id)) selected.add(id)
+        if (selected.isEmpty()) selectionMode = false
+        updateSelectionUi()
+    }
+
+    private fun selectAll() {
+        playable.forEach { selected.add(it.id) }
+        updateSelectionUi()
+    }
+
+    private fun exitSelection() {
+        selectionMode = false
+        selected.clear()
+        updateSelectionUi()
+    }
+
+    private fun updateSelectionUi() {
+        val v = if (selectionMode) View.VISIBLE else View.GONE
+        selBar.visibility = v
+        actionBar.visibility = v
+        actRemove.visibility = if (drillPlaylistId != null) View.VISIBLE else View.GONE
+        selCount.text = getString(R.string.sel_count, selected.size)
+        adapter.setSelection(selectionMode, selected)
+        updateBack()
+    }
+
+    private fun selectedTracks(): List<Track> = selected.mapNotNull { byId[it] }
+
+    // ---------------- playlists ----------------
+
+    private fun askPlaylistName(initial: String?, onOk: (String) -> Unit) {
+        val edit = EditText(this).apply {
+            hint = getString(R.string.pl_name_hint)
+            setText(initial ?: "")
+            setSingleLine()
+            selectAll()
+        }
+        val box = FrameLayout(this).apply {
+            setPadding(dp(22), dp(8), dp(22), 0)
+            addView(edit)
+        }
+        AlertDialog.Builder(this)
+            .setTitle(if (initial == null) R.string.pl_new else R.string.pl_rename_title)
+            .setView(box)
+            .setPositiveButton(R.string.ok) { _, _ ->
+                val name = edit.text.toString().trim()
+                if (name.isNotEmpty()) onOk(name)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun showAddToPlaylist() {
+        val ids = selected.toList()
+        if (ids.isEmpty()) return
+        val lists = store.playlists.toList()
+        val names = ArrayList<String>()
+        names.add(getString(R.string.pl_new_card))
+        lists.forEach { names.add("${it.name}  (${it.trackIds.size})") }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.act_add_title)
+            .setItems(names.toTypedArray()) { _, which ->
+                if (which == 0) {
+                    askPlaylistName(null) { name -> addTo(store.create(name), ids) }
+                } else {
+                    addTo(lists[which - 1], ids)
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun addTo(pl: Playlist, ids: List<Long>) {
+        val added = store.addTracks(pl, ids)
+        if (added == 0) toast(getString(R.string.pl_already, pl.name))
+        else toast(getString(R.string.pl_added_fmt, added, pl.name))
+        exitSelection()
+        refresh()
+    }
+
+    private fun removeFromPlaylist() {
+        val pl = store.get(drillPlaylistId) ?: return
+        store.removeTracks(pl, selected.toList())
+        toast(R.string.pl_removed)
+        exitSelection()
+        refresh()
+    }
+
+    private fun showPlaylistOptions(pl: Playlist) {
+        AlertDialog.Builder(this)
+            .setTitle(pl.name)
+            .setItems(arrayOf(getString(R.string.pl_rename), getString(R.string.pl_delete))) { _, which ->
+                if (which == 0) {
+                    askPlaylistName(pl.name) { name -> store.rename(pl, name); refresh() }
+                } else {
+                    AlertDialog.Builder(this)
+                        .setMessage(R.string.pl_delete_q)
+                        .setPositiveButton(R.string.del_confirm) { _, _ -> store.delete(pl); refresh() }
+                        .setNegativeButton(R.string.cancel, null)
+                        .show()
+                }
+            }
+            .show()
+    }
+
+    // ---------------- share & delete ----------------
+
+    private fun shareSelected() {
+        val uris = ArrayList<Uri>(selectedTracks().map { it.uri })
+        if (uris.isEmpty()) return
+        val intent = if (uris.size == 1) {
+            Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
+        } else {
+            Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+        }
+        intent.type = "audio/*"
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val clip = ClipData.newRawUri("audio", uris[0])
+        for (i in 1 until uris.size) clip.addItem(ClipData.Item(uris[i]))
+        intent.clipData = clip
+        startActivity(Intent.createChooser(intent, getString(R.string.share_title)))
+    }
+
+    private fun confirmDelete() {
+        val tracks = selectedTracks()
+        if (tracks.isEmpty()) return
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.del_title_fmt, tracks.size))
+            .setMessage(R.string.del_msg)
+            .setPositiveButton(R.string.del_confirm) { _, _ -> startDelete(tracks) }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun startDelete(tracks: List<Track>) {
+        deleting = tracks
+        if (Build.VERSION.SDK_INT >= 30) {
+            val pi = MediaStore.createDeleteRequest(contentResolver, tracks.map { it.uri })
+            deleteLauncher.launch(IntentSenderRequest.Builder(pi.intentSender).build())
+        } else {
+            if (Build.VERSION.SDK_INT < 29 &&
+                ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                askWrite.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                return
+            }
+            legacyQueue.clear()
+            legacyQueue.addAll(tracks)
+            legacyDeleted.clear()
+            legacyDeleteNext()
+        }
+    }
+
+    private fun legacyDeleteNext() {
+        while (legacyQueue.isNotEmpty()) {
+            val t = legacyQueue[0]
+            try {
+                contentResolver.delete(t.uri, null, null)
+                legacyQueue.removeAt(0)
+                legacyDeleted.add(t.id)
+            } catch (e: SecurityException) {
+                if (Build.VERSION.SDK_INT >= 29 && e is RecoverableSecurityException) {
+                    deleteLauncher.launch(
+                        IntentSenderRequest.Builder(e.userAction.actionIntent.intentSender).build()
+                    )
+                    return
+                }
+                toast(R.string.del_error)
+                legacyQueue.clear()
+                break
+            }
+        }
+        finishDelete(deleting.filter { it.id in legacyDeleted })
+    }
+
+    private fun finishDelete(done: List<Track>) {
+        if (done.isNotEmpty()) {
+            store.purge(done.map { it.id }.toSet())
+            toast(getString(R.string.del_done_fmt, done.size))
+        }
+        exitSelection()
+        loadTracks()
     }
 
     // ---------------- playback ----------------
@@ -529,7 +929,7 @@ class MainActivity : AppCompatActivity() {
     private fun shuffleAll() {
         val c = controller ?: return
         if (allTracks.isEmpty()) {
-            Toast.makeText(this, "No songs yet", Toast.LENGTH_SHORT).show()
+            toast(R.string.no_songs_yet)
             return
         }
         c.shuffleModeEnabled = true
@@ -565,9 +965,10 @@ class MainActivity : AppCompatActivity() {
         val track = c.currentMediaItem?.mediaId?.toLongOrNull()?.let { byId[it] }
         val playing = c.isPlaying
 
-        nowTitle.text = md.title ?: "Nothing playing"
-        nowArtist.text = md.artist ?: "Tap a song to start"
-        ovTitle.text = md.title ?: "Nothing playing"
+        val title = md.title?.toString() ?: getString(R.string.nothing_playing)
+        nowTitle.text = title
+        nowArtist.text = md.artist ?: getString(R.string.tap_to_start)
+        ovTitle.text = title
         ovArtist.text = md.artist ?: ""
 
         val artId = track?.id ?: -1L

@@ -9,11 +9,12 @@
     </style>
 
     <style name="TabText">
-        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_weight">1</item>
         <item name="android:layout_margin">4dp</item>
         <item name="android:gravity">center</item>
+        <item name="android:paddingStart">18dp</item>
+        <item name="android:paddingEnd">18dp</item>
         <item name="android:paddingTop">9dp</item>
         <item name="android:paddingBottom">9dp</item>
         <item name="android:textSize">14sp</item>
@@ -40,5 +41,16 @@
         <item name="android:paddingBottom">8dp</item>
         <item name="android:textColor">#E6DBFF</item>
         <item name="android:textSize">13sp</item>
+    </style>
+
+    <style name="ActionCell">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:gravity">center</item>
+        <item name="android:padding">10dp</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:background">?android:attr/selectableItemBackground</item>
     </style>
 </resources>

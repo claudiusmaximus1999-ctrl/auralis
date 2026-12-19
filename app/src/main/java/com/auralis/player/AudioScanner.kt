@@ -19,7 +19,8 @@ object AudioScanner {
             MediaStore.Audio.Media.ALBUM,
             MediaStore.Audio.Media.ALBUM_ID,
             MediaStore.Audio.Media.DATA,
-            MediaStore.Audio.Media.DURATION
+            MediaStore.Audio.Media.DURATION,
+            MediaStore.Audio.Media.DATE_ADDED
         )
         // No IS_MUSIC filter: include ringtones, recordings, podcasts, audiobooks too.
         val sort = "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
@@ -31,6 +32,7 @@ object AudioScanner {
             val albumIdCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
             val dataCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA)
             val durCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+            val addedCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
             while (c.moveToNext()) {
                 val id = c.getLong(idCol)
                 val artist = c.getString(artistCol)
@@ -41,11 +43,12 @@ object AudioScanner {
                         id = id,
                         uri = ContentUris.withAppendedId(collection, id),
                         title = c.getString(titleCol) ?: "Unknown",
-                        artist = if (artist.isNullOrBlank() || artist == "<unknown>") "Unknown artist" else artist,
-                        album = if (album.isNullOrBlank()) "Unknown album" else album,
+                        artist = if (artist.isNullOrBlank() || artist == "<unknown>") context.getString(R.string.unknown_artist) else artist,
+                        album = if (album.isNullOrBlank()) context.getString(R.string.unknown_album) else album,
                         albumId = c.getLong(albumIdCol),
-                        folder = (if (data.isNullOrBlank()) null else File(data).parent) ?: "Unknown folder",
-                        durationMs = c.getLong(durCol)
+                        folder = (if (data.isNullOrBlank()) null else File(data).parent) ?: context.getString(R.string.unknown_folder),
+                        durationMs = c.getLong(durCol),
+                        dateAdded = c.getLong(addedCol)
                     )
                 )
             }

@@ -20,3 +20,7 @@ seek, shuffle, repeat, playback speed, sleep timer, system equalizer shortcut, n
 Launch-time permission screen, dancing visualizer bars, spinning vinyl art, colors taken from album art,
 album/artist/folder cards, animated list, floating mini player with progress, Shuffle all, greeting header.
 Note: visualizer bars are an animation synced to play/pause (not real audio analysis).
+
+## v1.3
+WhatsApp audio hidden by default (toggle in ⚙), multi-select (long-press), share, delete (system confirmation),
+unlimited playlists ("Ajouter à la playlist"), sorting (A-Z, Z-A, oldest/newest, shortest/longest), English + French UI.
