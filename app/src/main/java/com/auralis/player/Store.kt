@@ -116,4 +116,8 @@ class Store(context: Context) {
     var beatMatch: Boolean
         get() = prefs.getBoolean("beat_match", true)
         set(v) = prefs.edit().putBoolean("beat_match", v).apply()
+
+    var skipSilence: Boolean
+        get() = prefs.getBoolean("skip_silence", false)
+        set(v) = prefs.edit().putBoolean("skip_silence", v).apply()
 }

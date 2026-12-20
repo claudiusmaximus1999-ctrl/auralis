@@ -29,3 +29,11 @@ unlimited playlists ("Ajouter à la playlist"), sorting (A-Z, Z-A, oldest/newest
 Search behind a button, slimmer header, slide-up panels instead of pop-ups, playlist screen (Play / Shuffle / AutoMix,
 drag to reorder), Crossfade (any playback) and AutoMix for playlists: on-device analysis (no internet), silence/talking
 trimming, tempo + beat matching, smart order. CI workflow publishes the APK under Releases and a build log on branch ci-logs.
+
+
+## v1.5
+- AutoMix analysis is faster (parallel, songs about to play jump the queue) and shows a loading bar.
+- AutoMix now also matches musical key, levels volume, blends on bar lines and rides fade-outs.
+- Smart order uses tempo + key + energy (greedy + 2-opt).
+- Silence skipping retries safely, applies late, and can run in normal playback (Settings).
+- Calmer animations everywhere (one shared motion style).

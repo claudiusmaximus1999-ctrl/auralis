@@ -116,6 +116,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var listView: RecyclerView
     private lateinit var mainTop: View
     private lateinit var plTop: View
+    private lateinit var plMixBox: View
+    private lateinit var plMixText: TextView
+    private lateinit var plProgress: ProgressBarView
+    private var amUpdate: (() -> Unit)? = null
     private lateinit var searchRow: View
     private lateinit var searchEdit: EditText
     private lateinit var status: TextView
@@ -267,6 +271,10 @@ class MainActivity : AppCompatActivity() {
         listView = findViewById(R.id.list)
         mainTop = findViewById(R.id.mainTop)
         plTop = findViewById(R.id.plTop)
+        plMixBox = findViewById(R.id.plMixBox)
+        plMixText = findViewById(R.id.plMixText)
+        plProgress = findViewById(R.id.plProgress)
+        MixAnalyzer.onProgress = { onMixProgress() }
         searchRow = findViewById(R.id.searchRow)
         searchEdit = findViewById(R.id.search)
         status = findViewById(R.id.status)
@@ -537,6 +545,45 @@ class MainActivity : AppCompatActivity() {
         MixState.crossfadeSec = store.crossfadeSec
         MixState.smartTrim = store.smartTrim
         MixState.beatMatch = store.beatMatch
+        MixState.skipSilence = store.skipSilence
+    }
+
+    private fun onMixProgress() {
+        amUpdate?.invoke()
+        updatePlMix(enqueue = false)
+    }
+
+    /** Slim loading bar on the playlist screen while its songs are being analysed. */
+    private fun updatePlMix(enqueue: Boolean) {
+        if (!plScreen) return
+        val pl = store.get(drillPlaylistId) ?: return
+        val tracks = pl.trackIds.mapNotNull { byId[it] }.filter { visible(it) }
+        if (enqueue) MixAnalyzer.enqueue(tracks)
+        val p = MixAnalyzer.progressOf(tracks)
+        if (tracks.isNotEmpty() && p < 0.999f) {
+            plMixText.text = getString(R.string.mix_preparing_fmt, (p * 100).toInt())
+            plProgress.setProgress(p)
+            if (plMixBox.visibility != View.VISIBLE) {
+                plMixBox.animate().cancel()
+                plMixBox.alpha = 0f
+                plMixBox.visibility = View.VISIBLE
+                plMixBox.animate().setStartDelay(0).alpha(1f).setDuration(Motion.IN)
+                    .setInterpolator(Motion.calm).start()
+            } else if (plMixBox.alpha < 1f) {
+                plMixBox.animate().cancel()
+                plMixBox.alpha = 1f
+            }
+        } else if (plMixBox.visibility == View.VISIBLE && plMixText.tag != "done") {
+            plMixText.tag = "done"
+            plMixText.text = getString(R.string.mix_ready)
+            plProgress.setProgress(1f)
+            plMixBox.animate().setStartDelay(1500).alpha(0f).setDuration(Motion.OUT)
+                .setInterpolator(Motion.soft).withEndAction {
+                    plMixBox.visibility = View.GONE
+                    plMixBox.alpha = 1f
+                    plMixText.tag = null
+                }.start()
+        }
     }
 
     private fun formatTotal(ms: Long): String {
@@ -617,7 +664,7 @@ class MainActivity : AppCompatActivity() {
         searchRow.alpha = 0f
         searchRow.translationY = -dp(12).toFloat()
         searchRow.visibility = View.VISIBLE
-        searchRow.animate().alpha(1f).translationY(0f).setDuration(220).start()
+        searchRow.animate().alpha(1f).translationY(0f).setDuration(Motion.IN).setInterpolator(Motion.calm).start()
         searchEdit.requestFocus()
         searchEdit.postDelayed({
             val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
@@ -632,7 +679,7 @@ class MainActivity : AppCompatActivity() {
         val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         imm.hideSoftInputFromWindow(searchEdit.windowToken, 0)
         searchEdit.setText("")
-        searchRow.animate().alpha(0f).translationY(-dp(12).toFloat()).setDuration(180)
+        searchRow.animate().alpha(0f).translationY(-dp(12).toFloat()).setDuration(Motion.OUT).setInterpolator(Motion.soft)
             .withEndAction { if (!searchOpen) searchRow.visibility = View.GONE }.start()
         updateBack()
     }
@@ -723,6 +770,11 @@ class MainActivity : AppCompatActivity() {
             syncMixState()
             sheet.refill(::fillSettings)
         }
+        sheetRow(body, getString(R.string.set_skip_silence), checked = store.skipSilence) {
+            store.skipSilence = !store.skipSilence
+            syncMixState()
+            sheet.refill(::fillSettings)
+        }
     }
 
     private fun showSettings() = sheet.show(getString(R.string.settings_title), ::fillSettings)
@@ -760,10 +812,28 @@ class MainActivity : AppCompatActivity() {
 
     private fun showAutoMixSheet(pl: Playlist) {
         val tracks = pl.trackIds.mapNotNull { byId[it] }.filter { visible(it) }
-        MixAnalyzer.enqueue(tracks)
-        lateinit var statusView: TextView
-        fun statusText(): String =
-            getString(R.string.mix_analysis_fmt, MixAnalyzer.analyzedCount(tracks), tracks.size)
+        MixAnalyzer.enqueue(tracks, front = true)
+        var waiting = false
+        var label: TextView? = null
+        var bar: ProgressBarView? = null
+        var startBtn: TextView? = null
+
+        fun begin() {
+            amUpdate = null
+            sheet.hide { startAutoMix(tracks) }
+        }
+
+        fun update(animate: Boolean) {
+            val p = MixAnalyzer.progressOf(tracks)
+            label?.text = when {
+                p >= 0.999f -> getString(R.string.mix_ready)
+                waiting -> getString(R.string.mix_preparing_fmt, (p * 100).toInt())
+                else -> getString(R.string.mix_listening_fmt, MixAnalyzer.analyzedCount(tracks), tracks.size)
+            }
+            bar?.setProgress(p, animate)
+            startBtn?.text = getString(if (waiting && p < 0.999f) R.string.mix_start_now else R.string.mix_start)
+            if (waiting && p >= 0.999f) begin()
+        }
 
         fun fill(body: LinearLayout) {
             sheetText(body, getString(R.string.mix_automix_desc))
@@ -781,16 +851,26 @@ class MainActivity : AppCompatActivity() {
                 syncMixState()
                 sheet.refill(::fill)
             }
-            statusView = sheetText(body, statusText())
-            sheetButton(body, getString(R.string.mix_start)) {
-                MixAnalyzer.onProgress = null
-                sheet.hide { startAutoMix(tracks) }
+            label = sheetText(body, "")
+            val pb = ProgressBarView(this)
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(6))
+            lp.bottomMargin = dp(4)
+            body.addView(pb, lp)
+            bar = pb
+            startBtn = sheetButton(body, getString(R.string.mix_start)) {
+                // a smart order needs the songs analysed first: wait for the bar, or start right now
+                if (waiting || !store.smartOrder || MixAnalyzer.progressOf(tracks) >= 0.999f) {
+                    begin()
+                } else {
+                    waiting = true
+                    update(animate = true)
+                }
             }
+            update(animate = false)
         }
+        sheet.onHidden = { amUpdate = null }
+        amUpdate = { if (sheet.isOpen) update(animate = true) }
         sheet.show(getString(R.string.mix_automix_title)) { body -> fill(body) }
-        MixAnalyzer.onProgress = {
-            if (sheet.isOpen) statusView.text = statusText()
-        }
     }
 
     private fun askPlaylistName(initial: String?, onOk: (String) -> Unit) {
@@ -851,8 +931,8 @@ class MainActivity : AppCompatActivity() {
         hide.animate().cancel()
         show.alpha = 0f
         show.visibility = View.VISIBLE
-        show.animate().alpha(1f).setDuration(240).start()
-        hide.animate().alpha(0f).setDuration(160).withEndAction {
+        show.animate().alpha(1f).setDuration(Motion.IN).setInterpolator(Motion.calm).start()
+        hide.animate().alpha(0f).setDuration(Motion.OUT).setInterpolator(Motion.soft).withEndAction {
             hide.visibility = View.GONE
             hide.alpha = 1f
         }.start()
@@ -986,10 +1066,11 @@ class MainActivity : AppCompatActivity() {
             )
         }
         adapter.submit(rows)
+        updatePlMix(enqueue = true)
         if (animate) {
             listView.alpha = 0f
-            listView.translationX = dp(24).toFloat()
-            listView.animate().alpha(1f).translationX(0f).setDuration(240).start()
+            listView.translationX = dp(12).toFloat()
+            listView.animate().alpha(1f).translationX(0f).setDuration(Motion.IN).setInterpolator(Motion.calm).start()
             listView.scheduleLayoutAnimation()
         }
         updateBack()
@@ -1018,8 +1099,8 @@ class MainActivity : AppCompatActivity() {
         overlayOpen = true
         overlay.visibility = View.VISIBLE
         overlay.translationY = resources.displayMetrics.heightPixels.toFloat()
-        overlay.animate().translationY(0f).setDuration(320)
-            .setInterpolator(DecelerateInterpolator(1.6f)).start()
+        overlay.animate().translationY(0f).setDuration(540)
+            .setInterpolator(Motion.calm).start()
         updateBack()
     }
 
@@ -1027,7 +1108,7 @@ class MainActivity : AppCompatActivity() {
         if (!overlayOpen) return
         overlayOpen = false
         overlay.animate().translationY(resources.displayMetrics.heightPixels.toFloat())
-            .setDuration(280).withEndAction { if (!overlayOpen) overlay.visibility = View.GONE }.start()
+            .setDuration(420).setInterpolator(Motion.soft).withEndAction { if (!overlayOpen) overlay.visibility = View.GONE }.start()
         updateBack()
     }
 
@@ -1066,14 +1147,14 @@ class MainActivity : AppCompatActivity() {
         if (show) {
             selBar.visibility = View.VISIBLE
             selBar.translationY = top
-            selBar.animate().translationY(0f).setDuration(220).start()
+            selBar.animate().translationY(0f).setDuration(Motion.IN).setInterpolator(Motion.calm).start()
             actionBar.visibility = View.VISIBLE
             actionBar.translationY = bottom
-            actionBar.animate().translationY(0f).setDuration(220).start()
+            actionBar.animate().translationY(0f).setDuration(Motion.IN).setInterpolator(Motion.calm).start()
         } else {
-            selBar.animate().translationY(top).setDuration(200)
+            selBar.animate().translationY(top).setDuration(Motion.OUT).setInterpolator(Motion.soft)
                 .withEndAction { if (!selShown) selBar.visibility = View.GONE }.start()
-            actionBar.animate().translationY(bottom).setDuration(200)
+            actionBar.animate().translationY(bottom).setDuration(Motion.OUT).setInterpolator(Motion.soft)
                 .withEndAction { if (!selShown) actionBar.visibility = View.GONE }.start()
         }
     }
@@ -1275,10 +1356,11 @@ class MainActivity : AppCompatActivity() {
         val c = controller ?: return
         if (list.isEmpty()) return
         syncMixState()
-        MixAnalyzer.enqueue(list)
         MixState.autoMix = true
         updateMixChip()
         val order = if (store.smartOrder) MixPlanner.smartOrder(list) else list
+        MixAnalyzer.enqueue(order.take(4), front = true)
+        MixAnalyzer.enqueue(order)
         c.shuffleModeEnabled = false          // AutoMix has its own order; normal shuffle stays separate
         c.setMediaItems(order.map { toItem(it) }, 0, 0L)
         c.prepare()
@@ -1303,7 +1385,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun animateOverlayColor(target: Int) {
         ValueAnimator.ofObject(ArgbEvaluator(), overlayColor, target).apply {
-            duration = 600
+            duration = 1000
             addUpdateListener { applyOverlayBackground(it.animatedValue as Int) }
             start()
         }

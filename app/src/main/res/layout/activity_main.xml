@@ -245,6 +245,30 @@
                     style="@style/PillBtn"
                     android:text="@string/pl_automix" />
             </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/plMixBox"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:orientation="vertical"
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/plMixText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="6dp"
+                    android:textColor="#B9A9E0"
+                    android:textSize="12sp" />
+
+                <com.auralis.player.ProgressBarView
+                    android:id="@+id/plProgress"
+                    android:layout_width="match_parent"
+                    android:layout_height="5dp" />
+            </LinearLayout>
         </LinearLayout>
 
         <androidx.recyclerview.widget.RecyclerView

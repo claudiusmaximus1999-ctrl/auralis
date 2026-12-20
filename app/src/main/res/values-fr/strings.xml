@@ -101,7 +101,7 @@
     <string name="mix_chip_cf_fmt">Fondu %d s</string>
     <string name="mix_chip_am">AutoMix ✨</string>
     <string name="mix_automix_title">AutoMix</string>
-    <string name="mix_automix_desc">Les titres s’enchaînent en rythme, avec un tempo accordé. Les silences et les passages où l’on ne fait que parler sont sautés. Tout est analysé sur votre téléphone, donc ça marche sans internet.</string>
+    <string name="mix_automix_desc">Les titres s’enchaînent sur la mesure, avec tempo, tonalité et volume accordés. Les silences et les passages parlés sont ignorés. Tout est analysé sur votre téléphone, donc ça marche hors ligne.</string>
     <string name="mix_smart_order">Ordre intelligent (aléatoire AutoMix)</string>
     <string name="mix_smart_trim">Sauter les silences et les passages parlés</string>
     <string name="mix_beat">Accorder le tempo et les temps</string>
@@ -109,4 +109,9 @@
     <string name="mix_start">Lancer AutoMix</string>
     <string name="mix_stop">Arrêter AutoMix</string>
     <string name="mix_started">AutoMix lancé</string>
+    <string name="mix_listening_fmt">Écoute de vos titres · %1$d sur %2$d</string>
+    <string name="mix_ready">Tous les titres sont prêts ✓</string>
+    <string name="mix_preparing_fmt">Préparation d’AutoMix… %1$d %%</string>
+    <string name="set_skip_silence">Passer aussi les silences en lecture normale</string>
+    <string name="mix_start_now">Démarrer maintenant</string>
 </resources>

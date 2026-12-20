@@ -101,7 +101,7 @@
     <string name="mix_chip_cf_fmt">Crossfade %d s</string>
     <string name="mix_chip_am">AutoMix ✨</string>
     <string name="mix_automix_title">AutoMix</string>
-    <string name="mix_automix_desc">Songs blend together on the beat, with matched tempo. Silence and talking-only parts are skipped. Everything is analysed on your phone, so it works offline.</string>
+    <string name="mix_automix_desc">Songs blend on the bar with matched tempo, compatible keys and even volume. Silence and talking-only parts are skipped. Everything is analysed on your phone, so it works offline.</string>
     <string name="mix_smart_order">Smart order (AutoMix shuffle)</string>
     <string name="mix_smart_trim">Skip silence and talking parts</string>
     <string name="mix_beat">Match tempo and beats</string>
@@ -109,4 +109,9 @@
     <string name="mix_start">Start AutoMix</string>
     <string name="mix_stop">Stop AutoMix</string>
     <string name="mix_started">AutoMix started</string>
+    <string name="mix_listening_fmt">Listening to your songs · %1$d of %2$d</string>
+    <string name="mix_ready">All songs are ready ✓</string>
+    <string name="mix_preparing_fmt">Preparing AutoMix… %1$d%%</string>
+    <string name="set_skip_silence">Skip silence in normal playback too</string>
+    <string name="mix_start_now">Start now</string>
 </resources>

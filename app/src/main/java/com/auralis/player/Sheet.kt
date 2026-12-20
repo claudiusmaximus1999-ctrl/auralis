@@ -2,8 +2,6 @@ package com.auralis.player
 
 import android.content.Context
 import android.view.View
-import android.view.animation.AccelerateInterpolator
-import android.view.animation.DecelerateInterpolator
 import android.view.inputmethod.InputMethodManager
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -20,6 +18,9 @@ class Sheet(
     var isOpen = false
         private set
 
+    /** Called once when the panel has fully left the screen. */
+    var onHidden: (() -> Unit)? = null
+
     init {
         scrim.setOnClickListener { hide() }
         scroll.maxHeightPx = (host.resources.displayMetrics.heightPixels * 0.6f).toInt()
@@ -33,10 +34,10 @@ class Sheet(
         host.visibility = View.VISIBLE
         isOpen = true
         scrim.alpha = 0f
-        scrim.animate().alpha(1f).setDuration(200).start()
+        scrim.animate().alpha(1f).setDuration(Motion.FADE).start()
         panel.translationY = 3000f
-        panel.animate().translationY(0f).setDuration(280)
-            .setInterpolator(DecelerateInterpolator(1.6f)).start()
+        panel.animate().translationY(0f).setDuration(Motion.IN)
+            .setInterpolator(Motion.calm).start()
     }
 
     /** Rebuild the content without animating (used for toggles). */
@@ -53,11 +54,14 @@ class Sheet(
         isOpen = false
         val imm = host.context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         imm.hideSoftInputFromWindow(host.windowToken, 0)
-        scrim.animate().alpha(0f).setDuration(200).start()
-        panel.animate().translationY(panel.height.toFloat() + 40f).setDuration(240)
-            .setInterpolator(AccelerateInterpolator(1.4f))
+        scrim.animate().alpha(0f).setDuration(Motion.OUT).start()
+        panel.animate().translationY(panel.height.toFloat() + 40f).setDuration(Motion.OUT)
+            .setInterpolator(Motion.soft)
             .withEndAction {
                 host.visibility = View.GONE
+                val h = onHidden
+                onHidden = null
+                h?.invoke()
                 after?.invoke()
             }.start()
     }

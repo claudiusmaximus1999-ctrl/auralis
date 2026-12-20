@@ -13,4 +13,7 @@ object MixState {
 
     /** AutoMix: match tempo and line up beats. */
     @Volatile var beatMatch = true
+
+    /** Skip silence in normal playback too (not only in AutoMix). */
+    @Volatile var skipSilence = false
 }

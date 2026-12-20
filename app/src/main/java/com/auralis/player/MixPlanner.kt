@@ -14,8 +14,12 @@ import kotlin.random.Random
  * [lengthMs] how long both overlap
  * [posB0]    position in B where B starts playing
  * [speedB]   playback speed of B while it blends in (tempo matching)
+ * [gainA]/[gainB] volume levelling of the two songs (<= 1)
  */
-class Plan(val tStartA: Long, val lengthMs: Long, val posB0: Long, val speedB: Float)
+class Plan(
+    val tStartA: Long, val lengthMs: Long, val posB0: Long, val speedB: Float,
+    val gainA: Float = 1f, val gainB: Float = 1f
+)
 
 object MixPlanner {
 
@@ -43,41 +47,80 @@ object MixPlanner {
         }
 
         // ---------- AutoMix ----------
-        val aEnd = if (smartTrim && a != null && a.ok) min(a.endMs, aLimit) else aLimit
+        val gA = if (a != null && a.ok) a.gain else 1f
+        val gB = if (b != null && b.ok) b.gain else 1f
+        val aEnd = if (smartTrim && a != null && a.ok) min(a.outMs, aLimit) else aLimit
         val bStart = if (smartTrim && b != null && b.ok) b.startMs else 0L
 
-        var len = 5000L
-        var speed = 1f
-        var posB0 = bStart
-        var start: Long
+        // how well do the two songs fit?
+        val kd = if (a != null && b != null && a.ok && b.ok) MixAnalyzer.keyDistance(a.key, b.key) else 1.2f
+        val clash = kd >= 2.9f
+        val calmA = a != null && a.ok && a.energy < 0.35f
+        val calmB = b != null && b.ok && b.energy < 0.35f
 
-        val tempoOk = beatMatch && a != null && b != null && a.hasBeat && b.hasBeat
         var ratio = 1f
+        val tempoOk = beatMatch && a != null && b != null && a.hasBeat && b.hasBeat
         if (tempoOk) {
             ratio = a!!.bpm / b!!.bpm
             if (ratio > 1.5f) ratio /= 2f else if (ratio < 0.67f) ratio *= 2f
         }
-        if (tempoOk && ratio in 0.93f..1.07f) {
+
+        var len: Long
+        var speed = 1f
+        var posB0 = bStart
+        var start: Long
+
+        if (tempoOk && ratio in 0.92f..1.08f) {
+            // ---- beat-matched blend on bar lines ----
             val period = a!!.periodMs.toDouble()
-            val beats = (6000.0 / period).coerceIn(4.0, 16.0).roundToLong()
-            len = (beats * period).toLong().coerceIn(4000L, 9000L)
-            // fade starts exactly on one of A's beats
-            val target = (aEnd - len).toDouble()
-            val k = floor((target - a.endBeatMs) / period)
-            start = (a.endBeatMs + k * period).toLong()
-            posB0 = b!!.startBeatMs.toLong()
+            val bar = 4 * period
+            val barsWanted = when {
+                clash -> 1
+                calmA || calmB -> 2
+                else -> if (bar * 4 <= 10_500.0) 4 else 2
+            }
+            val want = (barsWanted * bar).roundToLong().coerceIn(2500L, 12_000L)
+            val target = (aEnd - want).toDouble()
+            val k = floor((target - a.endBarMs) / bar)
+            start = (a.endBarMs + k * bar).toLong()
+            posB0 = b!!.startBarMs.toLong()
             speed = ratio
             len = aEnd - start
-        } else {
+            // keep the blend a whole number of bars when we can
+            val bars = max(1.0, Math.round(len / bar).toDouble())
+            len = (bars * bar).toLong()
+            len = min(len, 14_000L)
             start = aEnd - len
+            // snap back onto the bar grid
+            val k2 = Math.round((start - a.endBarMs) / bar)
+            start = (a.endBarMs + k2 * bar).toLong()
+            len = max(1500L, aEnd - start)
+        } else {
+            // ---- smooth equal-power blend, shaped by the songs ----
+            len = when {
+                clash -> 3000L
+                calmA && calmB -> 7000L
+                else -> 5000L
+            }
+            if (smartTrim && a != null && a.ok && a.endMs - a.outMs > 1500) {
+                // A is already fading out: ride its tail
+                len = max(len, min(8000L, a.endMs - a.outMs + 2500L))
+            }
+            start = aEnd - len
+            // a long quiet intro of B: let its body arrive in the middle of the blend
+            if (smartTrim && b != null && b.ok && b.inMs > b.startMs) {
+                posB0 = (b.inMs - len / 2).coerceIn(b.startMs, b.inMs)
+            }
         }
 
-        len = min(len, 12_000L)
+        len = min(len, 14_000L)
         len = min(len, max(300L, bDur - posB0 - 2000L))
-        start = aEnd - len
+        if (start + len > aLimit) {
+            len = max(250L, aLimit - start)
+        }
         if (start < nowPos + 800) {
             start = nowPos + 800
-            len = aEnd - start
+            len = max(250L, min(len, aEnd - start))
             speed = 1f      // beat alignment no longer possible
             posB0 = bStart
         }
@@ -85,37 +128,108 @@ object MixPlanner {
             len = 250
             start = max(nowPos + 300, aLimit - len)
         }
-        return Plan(start, len, posB0.coerceAtLeast(0L), speed)
+        return Plan(start, len, posB0.coerceAtLeast(0L), speed, gA, gB)
     }
 
-    /** Smart order for AutoMix: each next song is the one whose tempo is closest. */
+    // ---------------- smart order ----------------
+
+    /** Cost of playing [b] right after [a] (symmetric). Lower = nicer transition. */
+    private fun cost(a: MixInfo?, b: MixInfo?): Float {
+        val tempo = if (a == null || b == null || !a.hasBeat || !b.hasBeat) 0.8f else {
+            val hi = max(a.bpm, b.bpm)
+            val lo = min(a.bpm, b.bpm)
+            var r = hi / lo
+            if (r > 1.5f) r /= 2f
+            abs(ln(r)) * 6f
+        }
+        val key = if (a == null || b == null) 0.5f else MixAnalyzer.keyDistance(a.key, b.key) * 0.35f
+        val energy = if (a == null || b == null) 0.3f else abs(a.energy - b.energy) * 1.2f
+        return tempo + key + energy
+    }
+
+    /** Smart order for AutoMix: close tempo, compatible key, smooth energy. */
     fun smartOrder(tracks: List<Track>): List<Track> {
-        if (tracks.size < 3) return tracks.shuffled()
-        val remaining = tracks.toMutableList()
-        val out = ArrayList<Track>(tracks.size)
-        var cur = remaining.removeAt(Random.nextInt(remaining.size))
-        out.add(cur)
-        while (remaining.isNotEmpty()) {
-            val ci = MixAnalyzer.get(cur.id)
-            var bestIdx = 0
+        val n = tracks.size
+        if (n < 3) return tracks.shuffled()
+        val infos = tracks.map { MixAnalyzer.get(it.id) }
+        val seed = Random.nextInt()
+        fun noise(i: Int, j: Int): Float {
+            val lo = min(i, j)
+            val hi = max(i, j)
+            val h = (lo * 73856093) xor (hi * 19349663) xor seed
+            return ((h and 0xFFFF) / 65535f) * 0.25f
+        }
+        val useMatrix = n <= 500
+        val m = if (useMatrix) Array(n) { FloatArray(n) } else null
+        if (m != null) {
+            for (i in 0 until n) for (j in i + 1 until n) {
+                val c = cost(infos[i], infos[j]) + noise(i, j)
+                m[i][j] = c
+                m[j][i] = c
+            }
+        }
+        fun c(i: Int, j: Int): Float = if (m != null) m[i][j] else cost(infos[i], infos[j]) + noise(i, j)
+
+        // greedy walk from a random start
+        val order = IntArray(n)
+        val used = BooleanArray(n)
+        var cur = Random.nextInt(n)
+        order[0] = cur
+        used[cur] = true
+        for (step in 1 until n) {
+            var best = -1
             var bestCost = Float.MAX_VALUE
-            for (i in remaining.indices) {
-                val c = cost(ci, MixAnalyzer.get(remaining[i].id)) + Random.nextFloat() * 0.1f
-                if (c < bestCost) {
-                    bestCost = c
-                    bestIdx = i
+            for (j in 0 until n) {
+                if (used[j]) continue
+                val cc = c(cur, j)
+                if (cc < bestCost) {
+                    bestCost = cc
+                    best = j
                 }
             }
-            cur = remaining.removeAt(bestIdx)
-            out.add(cur)
+            order[step] = best
+            used[best] = true
+            cur = best
         }
-        return out
-    }
 
-    private fun cost(a: MixInfo?, b: MixInfo?): Float {
-        if (a == null || b == null || !a.hasBeat || !b.hasBeat) return 0.6f
-        var r = a.bpm / b.bpm
-        if (r > 1.5f) r /= 2f else if (r < 0.67f) r *= 2f
-        return abs(ln(r)) * 5f
+        // 2-opt clean-up (keeps the first song)
+        if (n <= 300) {
+            var pass = 0
+            var improved = true
+            while (improved && pass < 25) {
+                improved = false
+                pass++
+                for (i in 1 until n - 1) {
+                    for (j in i + 1 until n) {
+                        val pa = order[i - 1]
+                        val pb = order[i]
+                        val pc = order[j]
+                        val before: Float
+                        val after: Float
+                        if (j + 1 < n) {
+                            val pd = order[j + 1]
+                            before = c(pa, pb) + c(pc, pd)
+                            after = c(pa, pc) + c(pb, pd)
+                        } else {
+                            before = c(pa, pb)
+                            after = c(pa, pc)
+                        }
+                        if (after + 1e-4f < before) {
+                            var l = i
+                            var r = j
+                            while (l < r) {
+                                val t = order[l]
+                                order[l] = order[r]
+                                order[r] = t
+                                l++
+                                r--
+                            }
+                            improved = true
+                        }
+                    }
+                }
+            }
+        }
+        return order.map { tracks[it] }
     }
 }
