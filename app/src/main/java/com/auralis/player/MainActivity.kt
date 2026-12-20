@@ -9,8 +9,10 @@ import android.app.RecoverableSecurityException
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.media.audiofx.AudioEffect
 import android.net.Uri
@@ -22,19 +24,22 @@ import android.provider.MediaStore
 import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
+import android.util.TypedValue
 import android.view.HapticFeedbackConstants
 import android.view.View
+import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
+import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
-import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -45,11 +50,11 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.palette.graphics.Palette
 import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
-import java.util.Calendar
 
 class MainActivity : AppCompatActivity() {
 
@@ -65,11 +70,15 @@ class MainActivity : AppCompatActivity() {
     private var drillSource: (() -> List<Track>)? = null
     private var drillPlaylistId: String? = null
     private var query = ""
-    private var gridMode = false
+    private var viewMode = -1
+    private var plScreen = false
+    private var searchOpen = false
+    private var overlayOpen = false
     private val adapter = RowAdapter()
 
     // ---- selection ----
     private var selectionMode = false
+    private var selShown = false
     private val selected = LinkedHashSet<Long>()
 
     // ---- delete ----
@@ -101,11 +110,15 @@ class MainActivity : AppCompatActivity() {
     private var obPermanentDenied = false
     private lateinit var spin: ObjectAnimator
     private lateinit var pulse: ObjectAnimator
+    private lateinit var sheet: Sheet
 
     // ---- views ----
     private lateinit var listView: RecyclerView
+    private lateinit var mainTop: View
+    private lateinit var plTop: View
+    private lateinit var searchRow: View
+    private lateinit var searchEdit: EditText
     private lateinit var status: TextView
-    private lateinit var stats: TextView
     private lateinit var sortBtn: TextView
     private lateinit var tabs: List<TextView>
     private lateinit var selBar: View
@@ -134,12 +147,38 @@ class MainActivity : AppCompatActivity() {
     private lateinit var ovRepeat: TextView
     private lateinit var ovSpeed: TextView
     private lateinit var ovSleep: TextView
+    private lateinit var ovMix: TextView
+    private lateinit var plArt: ImageView
+    private lateinit var plName: TextView
+    private lateinit var plMeta: TextView
+
+    private val touchHelper = ItemTouchHelper(object : ItemTouchHelper.Callback() {
+        override fun isLongPressDragEnabled() = false
+        override fun isItemViewSwipeEnabled() = false
+        override fun getMovementFlags(rv: RecyclerView, vh: RecyclerView.ViewHolder): Int =
+            if (adapter.mode == 2) ItemTouchHelper.Callback.makeMovementFlags(
+                ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0
+            ) else 0
+
+        override fun onMove(
+            rv: RecyclerView, vh: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder
+        ): Boolean = adapter.moveItem(vh.bindingAdapterPosition, target.bindingAdapterPosition)
+
+        override fun onSwiped(vh: RecyclerView.ViewHolder, direction: Int) {}
+
+        override fun clearView(rv: RecyclerView, vh: RecyclerView.ViewHolder) {
+            super.clearView(rv, vh)
+            onReorderFinished()
+        }
+    })
 
     private val backCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
             when {
+                sheet.isOpen -> sheet.hide()
                 selectionMode -> exitSelection()
-                overlay.visibility == View.VISIBLE -> overlay.visibility = View.GONE
+                overlayOpen -> closeOverlay()
+                searchOpen -> closeSearch()
                 drillSource != null -> {
                     clearDrill()
                     refresh(animate = true)
@@ -222,10 +261,15 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         onBackPressedDispatcher.addCallback(this, backCallback)
+        MixAnalyzer.init(this)
+        syncMixState()
 
         listView = findViewById(R.id.list)
+        mainTop = findViewById(R.id.mainTop)
+        plTop = findViewById(R.id.plTop)
+        searchRow = findViewById(R.id.searchRow)
+        searchEdit = findViewById(R.id.search)
         status = findViewById(R.id.status)
-        stats = findViewById(R.id.stats)
         sortBtn = findViewById(R.id.sortBtn)
         selBar = findViewById(R.id.selBar)
         selCount = findViewById(R.id.selCount)
@@ -253,12 +297,24 @@ class MainActivity : AppCompatActivity() {
         ovRepeat = findViewById(R.id.ovRepeat)
         ovSpeed = findViewById(R.id.ovSpeed)
         ovSleep = findViewById(R.id.ovSleep)
+        ovMix = findViewById(R.id.ovMix)
+        plArt = findViewById(R.id.plArt)
+        plName = findViewById(R.id.plName)
+        plMeta = findViewById(R.id.plMeta)
+
+        sheet = Sheet(
+            findViewById(R.id.sheetHost), findViewById(R.id.sheetScrim),
+            findViewById(R.id.sheetPanel), findViewById(R.id.sheetTitle),
+            findViewById(R.id.sheetScroll), findViewById(R.id.sheetBody)
+        )
 
         miniEq.barCount = 5
         ovViz.barCount = 32
         listView.adapter = adapter
-        findViewById<TextView>(R.id.greeting).text = greeting()
+        touchHelper.attachToRecyclerView(listView)
+        adapter.dragStarter = { vh -> touchHelper.startDrag(vh) }
         applyOverlayBackground(defaultColor)
+        updateMixChip()
 
         spin = ObjectAnimator.ofFloat(ovArt, View.ROTATION, 0f, 360f).apply {
             duration = 18_000
@@ -275,7 +331,12 @@ class MainActivity : AppCompatActivity() {
             repeatMode = ValueAnimator.REVERSE
         }
 
-        findViewById<EditText>(R.id.search).addTextChangedListener(object : TextWatcher {
+        // header
+        findViewById<View>(R.id.searchBtn).setOnClickListener { if (searchOpen) closeSearch() else openSearch() }
+        findViewById<View>(R.id.searchClose).setOnClickListener { closeSearch() }
+        findViewById<View>(R.id.settingsBtn).setOnClickListener { showSettings() }
+        sortBtn.setOnClickListener { showSortSheet() }
+        searchEdit.addTextChangedListener(object : TextWatcher {
             override fun afterTextChanged(s: Editable?) {
                 query = s?.toString().orEmpty()
                 refresh()
@@ -302,9 +363,21 @@ class MainActivity : AppCompatActivity() {
                 refresh(animate = true)
             }
         }
-        findViewById<View>(R.id.shuffleAll).setOnClickListener { shuffleAll() }
-        findViewById<View>(R.id.settingsBtn).setOnClickListener { showSettings() }
-        sortBtn.setOnClickListener { showSortDialog() }
+
+        // playlist screen
+        findViewById<View>(R.id.plBack).setOnClickListener {
+            if (selectionMode) exitSelection()
+            clearDrill()
+            refresh(animate = true)
+        }
+        findViewById<View>(R.id.plMore).setOnClickListener {
+            store.get(drillPlaylistId)?.let { showPlaylistOptions(it) }
+        }
+        findViewById<View>(R.id.plPlay).setOnClickListener { playPlaylist(shuffle = false) }
+        findViewById<View>(R.id.plShuffle).setOnClickListener { playPlaylist(shuffle = true) }
+        findViewById<View>(R.id.plAutoMix).setOnClickListener {
+            store.get(drillPlaylistId)?.let { showAutoMixSheet(it) }
+        }
 
         // selection bars
         findViewById<View>(R.id.selClose).setOnClickListener { exitSelection() }
@@ -315,14 +388,8 @@ class MainActivity : AppCompatActivity() {
         actRemove.setOnClickListener { removeFromPlaylist() }
 
         // player UI
-        findViewById<View>(R.id.miniBar).setOnClickListener {
-            overlay.visibility = View.VISIBLE
-            updateBack()
-        }
-        findViewById<View>(R.id.ovClose).setOnClickListener {
-            overlay.visibility = View.GONE
-            updateBack()
-        }
+        findViewById<View>(R.id.miniBar).setOnClickListener { openOverlay() }
+        findViewById<View>(R.id.ovClose).setOnClickListener { closeOverlay() }
         val togglePlay = View.OnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             controller?.let { c -> if (c.isPlaying) c.pause() else c.play() }
@@ -359,6 +426,7 @@ class MainActivity : AppCompatActivity() {
                 ovSleep.setText(R.string.sleep_off)
             }
         }
+        ovMix.setOnClickListener { showMixSheet() }
         findViewById<View>(R.id.ovEq).setOnClickListener {
             val i = Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL)
                 .putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName)
@@ -423,7 +491,9 @@ class MainActivity : AppCompatActivity() {
         val f = MediaController.Builder(this, token).buildAsync()
         controllerFuture = f
         f.addListener({
-            controller = f.get().also {
+            if (f.isCancelled) return@addListener
+            val c = try { f.get() } catch (e: Exception) { return@addListener }
+            controller = c.also {
                 it.addListener(playerListener)
                 refreshNowPlaying()
             }
@@ -444,6 +514,7 @@ class MainActivity : AppCompatActivity() {
         spin.cancel()
         pulse.cancel()
         ui.removeCallbacks(sleepRunnable)
+        MixAnalyzer.onProgress = null
         super.onDestroy()
     }
 
@@ -453,18 +524,6 @@ class MainActivity : AppCompatActivity() {
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
-    private fun greeting(): String {
-        val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        return getString(
-            when {
-                h < 5 -> R.string.greet_night
-                h < 12 -> R.string.greet_morning
-                h < 18 -> R.string.greet_afternoon
-                else -> R.string.greet_evening
-            }
-        )
-    }
-
     private fun isWhatsApp(t: Track) = t.folder.contains("whatsapp", ignoreCase = true)
     private fun visible(t: Track) = store.showWhatsApp || !isWhatsApp(t)
 
@@ -472,6 +531,18 @@ class MainActivity : AppCompatActivity() {
         drillSource = null
         drillTitle = null
         drillPlaylistId = null
+    }
+
+    private fun syncMixState() {
+        MixState.crossfadeSec = store.crossfadeSec
+        MixState.smartTrim = store.smartTrim
+        MixState.beatMatch = store.beatMatch
+    }
+
+    private fun formatTotal(ms: Long): String {
+        val minutes = (ms / 60_000L).toInt()
+        return if (minutes >= 60) getString(R.string.dur_hm, minutes / 60, minutes % 60)
+        else getString(R.string.dur_m, minutes)
     }
 
     // ---------------- permission screen ----------------
@@ -503,24 +574,21 @@ class MainActivity : AppCompatActivity() {
     private fun loadTracks() {
         status.setText(R.string.scanning)
         Thread {
-            val list = AudioScanner.scan(this)
+            val list = try { AudioScanner.scan(this) } catch (e: Exception) { emptyList() }
             runOnUiThread {
                 scanned = list
                 byId = list.associateBy { it.id }
                 applyVisibility()
                 refresh(animate = true)
+                // analyse songs that are in playlists in the background (works offline)
+                val inPlaylists = store.playlists.flatMap { it.trackIds }.toSet()
+                MixAnalyzer.enqueue(list.filter { it.id in inPlaylists })
             }
         }.start()
     }
 
     private fun applyVisibility() {
         allTracks = scanned.filter { visible(it) }
-        stats.text = getString(
-            R.string.stats_fmt,
-            allTracks.size,
-            allTracks.map { it.artist }.toSet().size,
-            allTracks.map { it.album }.toSet().size
-        )
     }
 
     private fun sortTracks(list: List<Track>): List<Track> = when (store.sortMode) {
@@ -532,12 +600,6 @@ class MainActivity : AppCompatActivity() {
         else -> list.sortedBy { it.title.lowercase() }
     }
 
-    private fun sortLabels() = arrayOf(
-        getString(R.string.sort_az), getString(R.string.sort_za),
-        getString(R.string.sort_oldest), getString(R.string.sort_newest),
-        getString(R.string.sort_shortest), getString(R.string.sort_longest)
-    )
-
     private fun updateSortLabel() {
         val short = listOf(
             R.string.sort_short_az, R.string.sort_short_za,
@@ -547,32 +609,212 @@ class MainActivity : AppCompatActivity() {
         sortBtn.text = "⇅ " + getString(short)
     }
 
-    private fun showSortDialog() {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.sort_title)
-            .setSingleChoiceItems(sortLabels(), store.sortMode) { dialog, which ->
-                store.sortMode = which
-                updateSortLabel()
-                dialog.dismiss()
-                refresh(animate = true)
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+    // ---------------- search ----------------
+
+    private fun openSearch() {
+        if (searchOpen) return
+        searchOpen = true
+        searchRow.alpha = 0f
+        searchRow.translationY = -dp(12).toFloat()
+        searchRow.visibility = View.VISIBLE
+        searchRow.animate().alpha(1f).translationY(0f).setDuration(220).start()
+        searchEdit.requestFocus()
+        searchEdit.postDelayed({
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.showSoftInput(searchEdit, InputMethodManager.SHOW_IMPLICIT)
+        }, 200)
+        updateBack()
     }
 
-    private fun showSettings() {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.settings_title)
-            .setMultiChoiceItems(
-                arrayOf(getString(R.string.set_whatsapp)),
-                booleanArrayOf(store.showWhatsApp)
-            ) { _, _, checked ->
-                store.showWhatsApp = checked
-                applyVisibility()
-                refresh(animate = true)
+    private fun closeSearch() {
+        if (!searchOpen) return
+        searchOpen = false
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.hideSoftInputFromWindow(searchEdit.windowToken, 0)
+        searchEdit.setText("")
+        searchRow.animate().alpha(0f).translationY(-dp(12).toFloat()).setDuration(180)
+            .withEndAction { if (!searchOpen) searchRow.visibility = View.GONE }.start()
+        updateBack()
+    }
+
+    // ---------------- bottom sheets ----------------
+
+    private fun sheetRow(
+        parent: LinearLayout, label: String, checked: Boolean? = null, onClick: () -> Unit
+    ): TextView {
+        val tv = TextView(this)
+        tv.text = (if (checked == true) "✓  " else if (checked == false) "○  " else "") + label
+        tv.setTextColor(if (checked == true) 0xFFFF3D8B.toInt() else Color.WHITE)
+        tv.textSize = 16f
+        tv.setPadding(dp(4), dp(14), dp(4), dp(14))
+        val out = TypedValue()
+        theme.resolveAttribute(android.R.attr.selectableItemBackground, out, true)
+        tv.setBackgroundResource(out.resourceId)
+        tv.setOnClickListener { onClick() }
+        parent.addView(tv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        return tv
+    }
+
+    private fun sheetText(parent: LinearLayout, text: String): TextView {
+        val tv = TextView(this)
+        tv.text = text
+        tv.setTextColor(0xFFB9A9E0.toInt())
+        tv.textSize = 14f
+        tv.setPadding(dp(4), dp(4), dp(4), dp(10))
+        parent.addView(tv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        return tv
+    }
+
+    private fun sheetButton(parent: LinearLayout, label: String, onClick: () -> Unit): TextView {
+        val tv = TextView(this)
+        tv.text = label
+        tv.setTextColor(Color.WHITE)
+        tv.textSize = 16f
+        tv.gravity = android.view.Gravity.CENTER
+        tv.setPadding(dp(16), dp(14), dp(16), dp(14))
+        tv.setBackgroundResource(R.drawable.bg_btn_grad)
+        tv.setOnClickListener { onClick() }
+        val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        lp.topMargin = dp(12)
+        parent.addView(tv, lp)
+        return tv
+    }
+
+    private fun showSortSheet() {
+        val labels = listOf(
+            R.string.sort_az, R.string.sort_za, R.string.sort_oldest,
+            R.string.sort_newest, R.string.sort_shortest, R.string.sort_longest
+        )
+        sheet.show(getString(R.string.sort_title)) { body ->
+            labels.forEachIndexed { i, res ->
+                sheetRow(body, getString(res), checked = store.sortMode == i) {
+                    store.sortMode = i
+                    updateSortLabel()
+                    sheet.hide { refresh(animate = true) }
+                }
             }
-            .setPositiveButton(R.string.ok, null)
-            .show()
+        }
+    }
+
+    private fun fillSettings(body: LinearLayout) {
+        sheetRow(body, getString(R.string.set_whatsapp), checked = store.showWhatsApp) {
+            store.showWhatsApp = !store.showWhatsApp
+            applyVisibility()
+            refresh(animate = true)
+            sheet.refill(::fillSettings)
+        }
+        val cf = if (store.crossfadeSec == 0) getString(R.string.mix_off)
+        else getString(R.string.mix_sec_fmt, store.crossfadeSec)
+        sheetRow(body, getString(R.string.mix_crossfade) + ":  " + cf) {
+            sheet.hide { showMixSheet() }
+        }
+        sheetText(body, getString(R.string.mix_automix_title))
+        sheetRow(body, getString(R.string.mix_smart_order), checked = store.smartOrder) {
+            store.smartOrder = !store.smartOrder
+            sheet.refill(::fillSettings)
+        }
+        sheetRow(body, getString(R.string.mix_smart_trim), checked = store.smartTrim) {
+            store.smartTrim = !store.smartTrim
+            syncMixState()
+            sheet.refill(::fillSettings)
+        }
+        sheetRow(body, getString(R.string.mix_beat), checked = store.beatMatch) {
+            store.beatMatch = !store.beatMatch
+            syncMixState()
+            sheet.refill(::fillSettings)
+        }
+    }
+
+    private fun showSettings() = sheet.show(getString(R.string.settings_title), ::fillSettings)
+
+    private fun updateMixChip() {
+        ovMix.text = when {
+            MixState.autoMix -> getString(R.string.mix_chip_am)
+            MixState.crossfadeSec > 0 -> getString(R.string.mix_chip_cf_fmt, MixState.crossfadeSec)
+            else -> getString(R.string.mix_chip_off)
+        }
+    }
+
+    private fun showMixSheet() {
+        sheet.show(getString(R.string.mix_title)) { body ->
+            if (MixState.autoMix) {
+                sheetRow(body, "⏹  " + getString(R.string.mix_stop)) {
+                    MixState.autoMix = false
+                    updateMixChip()
+                    sheet.hide()
+                }
+            }
+            sheetText(body, getString(R.string.mix_crossfade))
+            val options = intArrayOf(0, 2, 4, 6, 8, 10, 12)
+            for (sec in options) {
+                val label = if (sec == 0) getString(R.string.mix_off) else getString(R.string.mix_sec_fmt, sec)
+                sheetRow(body, label, checked = store.crossfadeSec == sec) {
+                    store.crossfadeSec = sec
+                    MixState.crossfadeSec = sec
+                    updateMixChip()
+                    sheet.hide()
+                }
+            }
+        }
+    }
+
+    private fun showAutoMixSheet(pl: Playlist) {
+        val tracks = pl.trackIds.mapNotNull { byId[it] }.filter { visible(it) }
+        MixAnalyzer.enqueue(tracks)
+        lateinit var statusView: TextView
+        fun statusText(): String =
+            getString(R.string.mix_analysis_fmt, MixAnalyzer.analyzedCount(tracks), tracks.size)
+
+        fun fill(body: LinearLayout) {
+            sheetText(body, getString(R.string.mix_automix_desc))
+            sheetRow(body, getString(R.string.mix_smart_order), checked = store.smartOrder) {
+                store.smartOrder = !store.smartOrder
+                sheet.refill(::fill)
+            }
+            sheetRow(body, getString(R.string.mix_smart_trim), checked = store.smartTrim) {
+                store.smartTrim = !store.smartTrim
+                syncMixState()
+                sheet.refill(::fill)
+            }
+            sheetRow(body, getString(R.string.mix_beat), checked = store.beatMatch) {
+                store.beatMatch = !store.beatMatch
+                syncMixState()
+                sheet.refill(::fill)
+            }
+            statusView = sheetText(body, statusText())
+            sheetButton(body, getString(R.string.mix_start)) {
+                MixAnalyzer.onProgress = null
+                sheet.hide { startAutoMix(tracks) }
+            }
+        }
+        sheet.show(getString(R.string.mix_automix_title)) { body -> fill(body) }
+        MixAnalyzer.onProgress = {
+            if (sheet.isOpen) statusView.text = statusText()
+        }
+    }
+
+    private fun askPlaylistName(initial: String?, onOk: (String) -> Unit) {
+        val title = getString(if (initial == null) R.string.pl_new else R.string.pl_rename_title)
+        sheet.show(title) { body ->
+            val edit = EditText(this)
+            edit.hint = getString(R.string.pl_name_hint)
+            edit.setText(initial ?: "")
+            edit.setSingleLine()
+            edit.setTextColor(Color.WHITE)
+            edit.setHintTextColor(0xFF8878AC.toInt())
+            edit.setBackgroundResource(R.drawable.bg_card)
+            edit.setPadding(dp(14), dp(13), dp(14), dp(13))
+            body.addView(edit, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            sheetButton(body, getString(R.string.ok)) {
+                val name = edit.text.toString().trim()
+                if (name.isNotEmpty()) sheet.hide { onOk(name) }
+            }
+            edit.requestFocus()
+            edit.postDelayed({
+                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                imm.showSoftInput(edit, InputMethodManager.SHOW_IMPLICIT)
+            }, 320)
+        }
     }
 
     // ---------------- list building ----------------
@@ -584,12 +826,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun trackRow(t: Track, index: Int) = Row(
+    private fun trackRow(t: Track) = Row(
         title = t.title,
         sub = "${t.artist} • ${RowAdapter.format(t.durationMs)}",
         artTrack = t,
         trackId = t.id,
-        onClick = { if (selectionMode) toggle(t.id) else playFromList(index) },
+        onClick = {
+            if (selectionMode) toggle(t.id) else playFromList(playable.indexOfFirst { it.id == t.id })
+        },
         onLongClick = { if (selectionMode) toggle(t.id) else startSelection(t.id) }
     )
 
@@ -598,6 +842,20 @@ class MainActivity : AppCompatActivity() {
         drillPlaylistId = playlistId
         drillSource = source
         refresh(animate = true)
+    }
+
+    private fun swapHeaders() {
+        val show = if (plScreen) plTop else mainTop
+        val hide = if (plScreen) mainTop else plTop
+        show.animate().cancel()
+        hide.animate().cancel()
+        show.alpha = 0f
+        show.visibility = View.VISIBLE
+        show.animate().alpha(1f).setDuration(240).start()
+        hide.animate().alpha(0f).setDuration(160).withEndAction {
+            hide.visibility = View.GONE
+            hide.alpha = 1f
+        }.start()
     }
 
     private fun refresh(animate: Boolean = false) {
@@ -610,25 +868,49 @@ class MainActivity : AppCompatActivity() {
 
         val rows = ArrayList<Row>()
         val src = drillSource
-        val wantGrid = src == null && tab != 0
-        if (wantGrid != gridMode || listView.layoutManager == null) {
-            gridMode = wantGrid
-            adapter.grid = wantGrid
-            listView.layoutManager =
-                if (wantGrid) GridLayoutManager(this, 2) else LinearLayoutManager(this)
+        val inPlaylist = src != null && drillPlaylistId != null
+        val wantMode = when {
+            inPlaylist -> 2
+            src == null && tab != 0 -> 1
+            else -> 0
         }
-        sortBtn.visibility = if (wantGrid) View.GONE else View.VISIBLE
+        if (wantMode != viewMode || listView.layoutManager == null) {
+            viewMode = wantMode
+            adapter.mode = wantMode
+            listView.layoutManager =
+                if (wantMode == 1) GridLayoutManager(this, 2) else LinearLayoutManager(this)
+            if (wantMode == 2) {
+                listView.setBackgroundResource(R.drawable.bg_panel)
+                listView.setPadding(dp(4), dp(10), dp(4), dp(8))
+            } else {
+                listView.background = null
+                listView.setPadding(dp(4), 0, dp(4), 0)
+            }
+        }
+        if (inPlaylist != plScreen) {
+            plScreen = inPlaylist
+            swapHeaders()
+        }
+        sortBtn.visibility = if (wantMode == 1) View.GONE else View.VISIBLE
 
         if (src != null) {
-            val list = sortTracks(src().filter { matches(it) })
+            val raw = src()
+            val list = if (inPlaylist) raw else sortTracks(raw.filter { matches(it) })
             playable = list
-            list.forEachIndexed { i, t -> rows.add(trackRow(t, i)) }
-            status.text = getString(R.string.back_prefix) + "    ${drillTitle ?: ""} · " +
-                getString(R.string.songs_fmt, list.size)
+            list.forEach { rows.add(trackRow(it)) }
+            if (inPlaylist) {
+                val pl = store.get(drillPlaylistId)
+                plName.text = pl?.name ?: ""
+                plMeta.text = getString(R.string.pl_meta_fmt, list.size, formatTotal(list.sumOf { it.durationMs }))
+                ArtLoader.load(this, list.firstOrNull(), plArt, 256)
+            } else {
+                status.text = getString(R.string.back_prefix) + "    ${drillTitle ?: ""} · " +
+                    getString(R.string.songs_fmt, list.size)
+            }
         } else if (tab == 0) {
             val base = sortTracks(allTracks.filter { matches(it) })
             playable = base
-            base.forEachIndexed { i, t -> rows.add(trackRow(t, i)) }
+            base.forEach { rows.add(trackRow(it)) }
             status.text = if (allTracks.isEmpty() && hasAudio() && scanned.isNotEmpty())
                 getString(R.string.no_audio)
             else getString(R.string.songs_hint_fmt, base.size)
@@ -663,12 +945,15 @@ class MainActivity : AppCompatActivity() {
             status.text = getString(R.string.playlists_fmt, store.playlists.size)
         } else {
             val base = allTracks.filter { matches(it) }
-            val groups: Map<String, List<Track>> = when (tab) {
-                1 -> base.groupBy { it.album }
-                2 -> base.groupBy { it.artist }
-                else -> base.groupBy { it.folder }
+            val keyOf: (Track) -> String = when (tab) {
+                1 -> { t -> t.album }
+                2 -> { t -> t.artist }
+                else -> { t -> t.folder }
             }
-            for ((key, list) in groups.toSortedMap(String.CASE_INSENSITIVE_ORDER)) {
+            val groups = base.groupBy { keyOf(it).lowercase() }.values
+                .sortedBy { keyOf(it.first()).lowercase() }
+            for (list in groups) {
+                val key = keyOf(list.first())
                 val name = if (tab == 3) key.substringAfterLast('/') else key
                 rows.add(
                     Row(
@@ -677,12 +962,13 @@ class MainActivity : AppCompatActivity() {
                         artTrack = list.first(),
                         trackId = null,
                         onClick = {
+                            val kind = tab
                             openDrill(name, null) {
                                 allTracks.filter {
-                                    when (tab) {
-                                        1 -> it.album == key
-                                        2 -> it.artist == key
-                                        else -> it.folder == key
+                                    when (kind) {
+                                        1 -> it.album.equals(key, ignoreCase = true)
+                                        2 -> it.artist.equals(key, ignoreCase = true)
+                                        else -> it.folder.equals(key, ignoreCase = true)
                                     }
                                 }
                             }
@@ -700,13 +986,49 @@ class MainActivity : AppCompatActivity() {
             )
         }
         adapter.submit(rows)
-        if (animate) listView.scheduleLayoutAnimation()
+        if (animate) {
+            listView.alpha = 0f
+            listView.translationX = dp(24).toFloat()
+            listView.animate().alpha(1f).translationX(0f).setDuration(240).start()
+            listView.scheduleLayoutAnimation()
+        }
         updateBack()
     }
 
     private fun updateBack() {
-        backCallback.isEnabled =
-            selectionMode || overlay.visibility == View.VISIBLE || drillSource != null
+        backCallback.isEnabled = sheet.isOpen || selectionMode || overlayOpen || searchOpen || drillSource != null
+    }
+
+    private fun onReorderFinished() {
+        val pl = store.get(drillPlaylistId) ?: return
+        val newVisible = adapter.orderedTrackIds()
+        val it = newVisible.iterator()
+        val full = pl.trackIds.map { id ->
+            val t = byId[id]
+            if (t != null && visible(t) && it.hasNext()) it.next() else id
+        }
+        store.setOrder(pl, full)
+        playable = newVisible.mapNotNull { byId[it] }
+    }
+
+    // ---------------- now playing screen ----------------
+
+    private fun openOverlay() {
+        if (overlayOpen) return
+        overlayOpen = true
+        overlay.visibility = View.VISIBLE
+        overlay.translationY = resources.displayMetrics.heightPixels.toFloat()
+        overlay.animate().translationY(0f).setDuration(320)
+            .setInterpolator(DecelerateInterpolator(1.6f)).start()
+        updateBack()
+    }
+
+    private fun closeOverlay() {
+        if (!overlayOpen) return
+        overlayOpen = false
+        overlay.animate().translationY(resources.displayMetrics.heightPixels.toFloat())
+            .setDuration(280).withEndAction { if (!overlayOpen) overlay.visibility = View.GONE }.start()
+        updateBack()
     }
 
     // ---------------- selection ----------------
@@ -736,10 +1058,28 @@ class MainActivity : AppCompatActivity() {
         updateSelectionUi()
     }
 
+    private fun animateBars(show: Boolean) {
+        if (show == selShown) return
+        selShown = show
+        val top = -dp(70).toFloat()
+        val bottom = dp(100).toFloat()
+        if (show) {
+            selBar.visibility = View.VISIBLE
+            selBar.translationY = top
+            selBar.animate().translationY(0f).setDuration(220).start()
+            actionBar.visibility = View.VISIBLE
+            actionBar.translationY = bottom
+            actionBar.animate().translationY(0f).setDuration(220).start()
+        } else {
+            selBar.animate().translationY(top).setDuration(200)
+                .withEndAction { if (!selShown) selBar.visibility = View.GONE }.start()
+            actionBar.animate().translationY(bottom).setDuration(200)
+                .withEndAction { if (!selShown) actionBar.visibility = View.GONE }.start()
+        }
+    }
+
     private fun updateSelectionUi() {
-        val v = if (selectionMode) View.VISIBLE else View.GONE
-        selBar.visibility = v
-        actionBar.visibility = v
+        animateBars(selectionMode)
         actRemove.visibility = if (drillPlaylistId != null) View.VISIBLE else View.GONE
         selCount.text = getString(R.string.sel_count, selected.size)
         adapter.setSelection(selectionMode, selected)
@@ -750,52 +1090,28 @@ class MainActivity : AppCompatActivity() {
 
     // ---------------- playlists ----------------
 
-    private fun askPlaylistName(initial: String?, onOk: (String) -> Unit) {
-        val edit = EditText(this).apply {
-            hint = getString(R.string.pl_name_hint)
-            setText(initial ?: "")
-            setSingleLine()
-            selectAll()
-        }
-        val box = FrameLayout(this).apply {
-            setPadding(dp(22), dp(8), dp(22), 0)
-            addView(edit)
-        }
-        AlertDialog.Builder(this)
-            .setTitle(if (initial == null) R.string.pl_new else R.string.pl_rename_title)
-            .setView(box)
-            .setPositiveButton(R.string.ok) { _, _ ->
-                val name = edit.text.toString().trim()
-                if (name.isNotEmpty()) onOk(name)
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
-    }
-
     private fun showAddToPlaylist() {
         val ids = selected.toList()
         if (ids.isEmpty()) return
         val lists = store.playlists.toList()
-        val names = ArrayList<String>()
-        names.add(getString(R.string.pl_new_card))
-        lists.forEach { names.add("${it.name}  (${it.trackIds.size})") }
-        AlertDialog.Builder(this)
-            .setTitle(R.string.act_add_title)
-            .setItems(names.toTypedArray()) { _, which ->
-                if (which == 0) {
-                    askPlaylistName(null) { name -> addTo(store.create(name), ids) }
-                } else {
-                    addTo(lists[which - 1], ids)
+        sheet.show(getString(R.string.act_add_title)) { body ->
+            sheetButton(body, getString(R.string.pl_new_card)) {
+                sheet.hide { askPlaylistName(null) { name -> addTo(store.create(name), ids) } }
+            }
+            lists.forEach { pl ->
+                sheetRow(body, "${pl.name}  (${pl.trackIds.size})") {
+                    sheet.hide { addTo(pl, ids) }
                 }
             }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+        }
     }
 
     private fun addTo(pl: Playlist, ids: List<Long>) {
         val added = store.addTracks(pl, ids)
         if (added == 0) toast(getString(R.string.pl_already, pl.name))
         else toast(getString(R.string.pl_added_fmt, added, pl.name))
+        // learn about the new songs right away so transitions stay fresh (works offline)
+        MixAnalyzer.enqueue(ids.mapNotNull { byId[it] })
         exitSelection()
         refresh()
     }
@@ -809,20 +1125,31 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showPlaylistOptions(pl: Playlist) {
-        AlertDialog.Builder(this)
-            .setTitle(pl.name)
-            .setItems(arrayOf(getString(R.string.pl_rename), getString(R.string.pl_delete))) { _, which ->
-                if (which == 0) {
+        sheet.show(pl.name) { body ->
+            sheetRow(body, getString(R.string.pl_rename)) {
+                sheet.hide {
                     askPlaylistName(pl.name) { name -> store.rename(pl, name); refresh() }
-                } else {
-                    AlertDialog.Builder(this)
-                        .setMessage(R.string.pl_delete_q)
-                        .setPositiveButton(R.string.del_confirm) { _, _ -> store.delete(pl); refresh() }
-                        .setNegativeButton(R.string.cancel, null)
-                        .show()
                 }
             }
-            .show()
+            sheetRow(body, getString(R.string.pl_delete)) {
+                sheet.hide { confirmDeletePlaylist(pl) }
+            }
+        }
+    }
+
+    private fun confirmDeletePlaylist(pl: Playlist) {
+        sheet.show(pl.name) { body ->
+            sheetText(body, getString(R.string.pl_delete_q))
+            sheetButton(body, getString(R.string.del_confirm)) {
+                sheet.hide {
+                    val wasOpen = drillPlaylistId == pl.id
+                    store.delete(pl)
+                    if (wasOpen) clearDrill()
+                    refresh(animate = true)
+                }
+            }
+            sheetRow(body, getString(R.string.cancel)) { sheet.hide() }
+        }
     }
 
     // ---------------- share & delete ----------------
@@ -846,12 +1173,13 @@ class MainActivity : AppCompatActivity() {
     private fun confirmDelete() {
         val tracks = selectedTracks()
         if (tracks.isEmpty()) return
-        AlertDialog.Builder(this)
-            .setTitle(getString(R.string.del_title_fmt, tracks.size))
-            .setMessage(R.string.del_msg)
-            .setPositiveButton(R.string.del_confirm) { _, _ -> startDelete(tracks) }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+        sheet.show(getString(R.string.del_title_fmt, tracks.size)) { body ->
+            sheetText(body, getString(R.string.del_msg))
+            sheetButton(body, getString(R.string.del_confirm)) {
+                sheet.hide { startDelete(tracks) }
+            }
+            sheetRow(body, getString(R.string.cancel)) { sheet.hide() }
+        }
     }
 
     private fun startDelete(tracks: List<Track>) {
@@ -915,31 +1243,53 @@ class MainActivity : AppCompatActivity() {
                 .setTitle(t.title)
                 .setArtist(t.artist)
                 .setAlbumTitle(t.album)
+                .setDurationMs(t.durationMs)
                 .build()
         ).build()
 
     private fun playFromList(position: Int) {
         val c = controller ?: return
         if (position !in playable.indices) return
+        MixState.autoMix = false
+        updateMixChip()
         c.setMediaItems(playable.map { toItem(it) }, position, 0L)
         c.prepare()
         c.play()
     }
 
-    private fun shuffleAll() {
+    /** Play (in order) or shuffle (normal random order) the open playlist. */
+    private fun playPlaylist(shuffle: Boolean) {
         val c = controller ?: return
-        if (allTracks.isEmpty()) {
-            toast(R.string.no_songs_yet)
-            return
-        }
-        c.shuffleModeEnabled = true
-        c.setMediaItems(allTracks.map { toItem(it) }, allTracks.indices.random(), 0L)
+        val list = playable
+        if (list.isEmpty()) return
+        MixState.autoMix = false
+        updateMixChip()
+        c.shuffleModeEnabled = shuffle
+        val start = if (shuffle) list.indices.random() else 0
+        c.setMediaItems(list.map { toItem(it) }, start, 0L)
         c.prepare()
         c.play()
     }
 
+    private fun startAutoMix(list: List<Track>) {
+        val c = controller ?: return
+        if (list.isEmpty()) return
+        syncMixState()
+        MixAnalyzer.enqueue(list)
+        MixState.autoMix = true
+        updateMixChip()
+        val order = if (store.smartOrder) MixPlanner.smartOrder(list) else list
+        c.shuffleModeEnabled = false          // AutoMix has its own order; normal shuffle stays separate
+        c.setMediaItems(order.map { toItem(it) }, 0, 0L)
+        c.prepare()
+        c.play()
+        toast(R.string.mix_started)
+    }
+
     private fun playSingle(uri: Uri) {
         val c = controller ?: run { pendingUri = uri; return }
+        MixState.autoMix = false
+        updateMixChip()
         c.setMediaItem(MediaItem.fromUri(uri))
         c.prepare()
         c.play()
@@ -970,6 +1320,7 @@ class MainActivity : AppCompatActivity() {
         nowArtist.text = md.artist ?: getString(R.string.tap_to_start)
         ovTitle.text = title
         ovArtist.text = md.artist ?: ""
+        updateMixChip()
 
         val artId = track?.id ?: -1L
         if (artId != lastArtId) {

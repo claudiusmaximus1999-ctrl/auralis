@@ -24,3 +24,8 @@ Note: visualizer bars are an animation synced to play/pause (not real audio anal
 ## v1.3
 WhatsApp audio hidden by default (toggle in ⚙), multi-select (long-press), share, delete (system confirmation),
 unlimited playlists ("Ajouter à la playlist"), sorting (A-Z, Z-A, oldest/newest, shortest/longest), English + French UI.
+
+## v1.4
+Search behind a button, slimmer header, slide-up panels instead of pop-ups, playlist screen (Play / Shuffle / AutoMix,
+drag to reorder), Crossfade (any playback) and AutoMix for playlists: on-device analysis (no internet), silence/talking
+trimming, tempo + beat matching, smart order. CI workflow publishes the APK under Releases and a build log on branch ci-logs.

@@ -87,4 +87,26 @@
     <string name="ob_denied_perm">L’accès audio est désactivé. Ouvrez les réglages, touchez Autorisations et autorisez Musique et audio.</string>
     <string name="ob_open_settings">Ouvrir les réglages</string>
     <string name="speed_fmt_default">Vitesse 1.0×</string>
+    <string name="pl_play">▶  Lecture</string>
+    <string name="pl_shuffle">🔀  Aléatoire</string>
+    <string name="pl_automix">✨  AutoMix</string>
+    <string name="pl_meta_fmt">%1$d titres · %2$s</string>
+    <string name="dur_hm">%1$d h %2$02d min</string>
+    <string name="dur_m">%d min</string>
+    <string name="mix_title">Transitions</string>
+    <string name="mix_crossfade">Fondu enchaîné</string>
+    <string name="mix_off">Désactivé</string>
+    <string name="mix_sec_fmt">%d s</string>
+    <string name="mix_chip_off">Mix : off</string>
+    <string name="mix_chip_cf_fmt">Fondu %d s</string>
+    <string name="mix_chip_am">AutoMix ✨</string>
+    <string name="mix_automix_title">AutoMix</string>
+    <string name="mix_automix_desc">Les titres s’enchaînent en rythme, avec un tempo accordé. Les silences et les passages où l’on ne fait que parler sont sautés. Tout est analysé sur votre téléphone, donc ça marche sans internet.</string>
+    <string name="mix_smart_order">Ordre intelligent (aléatoire AutoMix)</string>
+    <string name="mix_smart_trim">Sauter les silences et les passages parlés</string>
+    <string name="mix_beat">Accorder le tempo et les temps</string>
+    <string name="mix_analysis_fmt">%1$d titres analysés sur %2$d</string>
+    <string name="mix_start">Lancer AutoMix</string>
+    <string name="mix_stop">Arrêter AutoMix</string>
+    <string name="mix_started">AutoMix lancé</string>
 </resources>

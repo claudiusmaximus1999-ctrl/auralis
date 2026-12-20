@@ -2,6 +2,7 @@ package com.auralis.player
 
 import android.graphics.Color
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -26,8 +27,23 @@ class RowAdapter : RecyclerView.Adapter<RowAdapter.VH>() {
     private var selectionMode = false
     private var selected: Set<Long> = emptySet()
 
-    /** true = big square cards (albums / artists / folders / playlists), false = compact rows. */
-    var grid = false
+    /** 0 = compact rows, 1 = big square cards (albums, artists, folders, playlists), 2 = queue-style rows. */
+    var mode = 0
+
+    /** Set by the screen: starts a drag when the user touches a row's handle. */
+    var dragStarter: ((RecyclerView.ViewHolder) -> Unit)? = null
+
+    fun moveItem(from: Int, to: Int): Boolean {
+        if (from < 0 || to < 0 || from >= items.size || to >= items.size) return false
+        val m = items.toMutableList()
+        val r = m.removeAt(from)
+        m.add(to, r)
+        items = m
+        notifyItemMoved(from, to)
+        return true
+    }
+
+    fun orderedTrackIds(): List<Long> = items.mapNotNull { it.trackId }
 
     fun submit(list: List<Row>) {
         items = list
@@ -53,12 +69,17 @@ class RowAdapter : RecyclerView.Adapter<RowAdapter.VH>() {
         val sub: TextView = v.findViewById(R.id.rowSub)
         val eq: VisualizerView? = v.findViewById(R.id.rowEq)
         val check: TextView? = v.findViewById(R.id.rowCheck)
+        val handle: TextView? = v.findViewById(R.id.rowHandle)
     }
 
-    override fun getItemViewType(position: Int) = if (grid) 1 else 0
+    override fun getItemViewType(position: Int) = mode
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
-        val layout = if (viewType == 1) R.layout.item_card else R.layout.item_row
+        val layout = when (viewType) {
+            1 -> R.layout.item_card
+            2 -> R.layout.item_queue
+            else -> R.layout.item_row
+        }
         return VH(LayoutInflater.from(parent.context).inflate(layout, parent, false))
     }
 
@@ -95,6 +116,13 @@ class RowAdapter : RecyclerView.Adapter<RowAdapter.VH>() {
             holder.itemView.setBackgroundColor(
                 if (isSelected) Color.parseColor("#33FF3D8B") else Color.TRANSPARENT
             )
+        }
+        holder.handle?.let { h ->
+            h.visibility = if (selectionMode) View.GONE else View.VISIBLE
+            h.setOnTouchListener { _, ev ->
+                if (ev.actionMasked == MotionEvent.ACTION_DOWN) dragStarter?.invoke(holder)
+                false
+            }
         }
         holder.eq?.let {
             it.barCount = 4

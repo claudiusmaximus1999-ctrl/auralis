@@ -23,8 +23,7 @@ object AudioScanner {
             MediaStore.Audio.Media.DATE_ADDED
         )
         // No IS_MUSIC filter: include ringtones, recordings, podcasts, audiobooks too.
-        val sort = "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
-        context.contentResolver.query(collection, projection, null, null, sort)?.use { c ->
+        context.contentResolver.query(collection, projection, null, null, null)?.use { c ->
             val idCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
             val titleCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
             val artistCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)

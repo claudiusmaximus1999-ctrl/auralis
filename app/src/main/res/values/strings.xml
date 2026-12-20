@@ -87,4 +87,26 @@
     <string name="ob_denied_perm">Audio access is turned off. Open settings, tap Permissions, and allow Music and audio.</string>
     <string name="ob_open_settings">Open settings</string>
     <string name="speed_fmt_default">Speed 1.0×</string>
+    <string name="pl_play">▶  Play</string>
+    <string name="pl_shuffle">🔀  Shuffle</string>
+    <string name="pl_automix">✨  AutoMix</string>
+    <string name="pl_meta_fmt">%1$d songs · %2$s</string>
+    <string name="dur_hm">%1$d h %2$02d min</string>
+    <string name="dur_m">%d min</string>
+    <string name="mix_title">Transitions</string>
+    <string name="mix_crossfade">Crossfade</string>
+    <string name="mix_off">Off</string>
+    <string name="mix_sec_fmt">%d s</string>
+    <string name="mix_chip_off">Mix: off</string>
+    <string name="mix_chip_cf_fmt">Crossfade %d s</string>
+    <string name="mix_chip_am">AutoMix ✨</string>
+    <string name="mix_automix_title">AutoMix</string>
+    <string name="mix_automix_desc">Songs blend together on the beat, with matched tempo. Silence and talking-only parts are skipped. Everything is analysed on your phone, so it works offline.</string>
+    <string name="mix_smart_order">Smart order (AutoMix shuffle)</string>
+    <string name="mix_smart_trim">Skip silence and talking parts</string>
+    <string name="mix_beat">Match tempo and beats</string>
+    <string name="mix_analysis_fmt">Analysed %1$d of %2$d songs</string>
+    <string name="mix_start">Start AutoMix</string>
+    <string name="mix_stop">Stop AutoMix</string>
+    <string name="mix_started">AutoMix started</string>
 </resources>

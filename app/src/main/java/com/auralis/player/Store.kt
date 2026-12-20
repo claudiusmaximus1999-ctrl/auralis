@@ -78,6 +78,13 @@ class Store(context: Context) {
         save()
     }
 
+    /** Replace the order of a playlist (used after drag and drop). */
+    fun setOrder(p: Playlist, ids: List<Long>) {
+        p.trackIds.clear()
+        p.trackIds.addAll(ids)
+        save()
+    }
+
     /** Forget songs that were deleted from the phone. */
     fun purge(ids: Set<Long>) {
         playlists.forEach { it.trackIds.removeAll(ids) }
@@ -92,4 +99,21 @@ class Store(context: Context) {
     var showWhatsApp: Boolean
         get() = prefs.getBoolean("whatsapp", false)
         set(v) = prefs.edit().putBoolean("whatsapp", v).apply()
+
+    /** 0 = off, otherwise seconds of crossfade for normal playback. */
+    var crossfadeSec: Int
+        get() = prefs.getInt("crossfade", 0)
+        set(v) = prefs.edit().putInt("crossfade", v).apply()
+
+    var smartOrder: Boolean
+        get() = prefs.getBoolean("smart_order", true)
+        set(v) = prefs.edit().putBoolean("smart_order", v).apply()
+
+    var smartTrim: Boolean
+        get() = prefs.getBoolean("smart_trim", true)
+        set(v) = prefs.edit().putBoolean("smart_trim", v).apply()
+
+    var beatMatch: Boolean
+        get() = prefs.getBoolean("beat_match", true)
+        set(v) = prefs.edit().putBoolean("beat_match", v).apply()
 }
