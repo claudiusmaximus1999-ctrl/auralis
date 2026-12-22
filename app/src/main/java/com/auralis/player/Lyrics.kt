@@ -42,7 +42,7 @@ object Lyrics {
 
     private fun walk(ctx: Context, tree: Uri, docId: String, out: MutableMap<String, Uri>, depth: Int) {
         if (depth > 6 || out.size > 30_000) return
-        val children = DocumentsContract.buildChildDocumentsUriForTreeUri(tree, docId)
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId)
         val cols = arrayOf(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
             DocumentsContract.Document.COLUMN_DISPLAY_NAME,
