@@ -11,5 +11,6 @@ data class Track(
     val albumId: Long,
     val folder: String,
     val durationMs: Long,
-    val dateAdded: Long
+    val dateAdded: Long,
+    val fileName: String = ""
 )

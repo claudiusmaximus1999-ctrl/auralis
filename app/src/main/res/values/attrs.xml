@@ -1,0 +1,18 @@
+<resources>
+    <attr name="cBg1" format="color" />
+    <attr name="cBg0" format="color" />
+    <attr name="cSurface" format="color" />
+    <attr name="cSurface2" format="color" />
+    <attr name="cSurface3" format="color" />
+    <attr name="cSheet" format="color" />
+    <attr name="cMini" format="color" />
+    <attr name="cMiniStroke" format="color" />
+    <attr name="cTextHi" format="color" />
+    <attr name="cTextSoft" format="color" />
+    <attr name="cTextMid" format="color" />
+    <attr name="cTextLow" format="color" />
+    <attr name="cHint" format="color" />
+    <attr name="cCheckOff" format="color" />
+    <attr name="cLine" format="color" />
+    <attr name="cHandle" format="color" />
+</resources>

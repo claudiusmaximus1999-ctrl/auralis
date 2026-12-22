@@ -47,7 +47,8 @@ object AudioScanner {
                         albumId = c.getLong(albumIdCol),
                         folder = (if (data.isNullOrBlank()) null else File(data).parent) ?: context.getString(R.string.unknown_folder),
                         durationMs = c.getLong(durCol),
-                        dateAdded = c.getLong(addedCol)
+                        dateAdded = c.getLong(addedCol),
+                        fileName = if (data.isNullOrBlank()) "" else File(data).name
                     )
                 )
             }

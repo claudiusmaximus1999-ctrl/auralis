@@ -18,7 +18,11 @@ import kotlin.random.Random
  */
 class Plan(
     val tStartA: Long, val lengthMs: Long, val posB0: Long, val speedB: Float,
-    val gainA: Float = 1f, val gainB: Float = 1f
+    val gainA: Float = 1f, val gainB: Float = 1f,
+    /** Beats are lined up: song B is phase-locked to A's timeline before it becomes audible. */
+    val synced: Boolean = false,
+    /** Swap the bass from A to B in the middle of the blend (club-style). */
+    val bassSwap: Boolean = false
 )
 
 object MixPlanner {
@@ -30,10 +34,16 @@ object MixPlanner {
         a: MixInfo?, b: MixInfo?,
         aDur: Long, bDur: Long,
         autoMix: Boolean, crossSec: Int,
-        nowPos: Long, smartTrim: Boolean, beatMatch: Boolean
+        nowPos: Long, smartTrim: Boolean, beatMatch: Boolean,
+        bId: Long = -1L
     ): Plan? {
         val aLimit = aDur - TAIL_GUARD
         if (aLimit <= nowPos + 400) return null
+        val ovr = MixState.overrides[bId] ?: 0
+        if (ovr == 1) return null           // this song: hard cut, no blend
+        val useGain = autoMix || MixState.levelVolume
+        val gAx = if (useGain && a != null && a.ok) a.gain else 1f
+        val gBx = if (useGain && b != null && b.ok) b.gain else 1f
 
         if (!autoMix) {
             if (crossSec <= 0) return null
@@ -43,12 +53,12 @@ object MixPlanner {
                 start = nowPos + 300
                 len = aLimit - start
             }
-            return if (len < 250) null else Plan(start, len, 0L, 1f)
+            return if (len < 250) null else Plan(start, len, 0L, 1f, gAx, gBx)
         }
 
         // ---------- AutoMix ----------
-        val gA = if (a != null && a.ok) a.gain else 1f
-        val gB = if (b != null && b.ok) b.gain else 1f
+        val gA = gAx
+        val gB = gBx
         val aEnd = if (smartTrim && a != null && a.ok) min(a.outMs, aLimit) else aLimit
         val bStart = if (smartTrim && b != null && b.ok) b.startMs else 0L
 
@@ -66,6 +76,8 @@ object MixPlanner {
         }
 
         var len: Long
+        var synced = false
+        var swap = false
         var speed = 1f
         var posB0 = bStart
         var start: Long
@@ -75,6 +87,7 @@ object MixPlanner {
             val period = a!!.periodMs.toDouble()
             val bar = 4 * period
             val barsWanted = when {
+                ovr == 2 -> if (bar * 8 <= 15_000.0) 8 else 4
                 clash -> 1
                 calmA || calmB -> 2
                 else -> if (bar * 4 <= 10_500.0) 4 else 2
@@ -95,9 +108,12 @@ object MixPlanner {
             val k2 = Math.round((start - a.endBarMs) / bar)
             start = (a.endBarMs + k2 * bar).toLong()
             len = max(1500L, aEnd - start)
+            synced = true
+            swap = !clash && !calmA && !calmB && a.energy >= 0.4f && b.energy >= 0.4f
         } else {
             // ---- smooth equal-power blend, shaped by the songs ----
             len = when {
+                ovr == 2 -> 12_000L
                 clash -> 3000L
                 calmA && calmB -> 7000L
                 else -> 5000L
@@ -123,12 +139,15 @@ object MixPlanner {
             len = max(250L, min(len, aEnd - start))
             speed = 1f      // beat alignment no longer possible
             posB0 = bStart
+            synced = false
+            swap = false
         }
         if (len < 250) {
             len = 250
             start = max(nowPos + 300, aLimit - len)
         }
-        return Plan(start, len, posB0.coerceAtLeast(0L), speed, gA, gB)
+        if (len < 4000L) swap = false
+        return Plan(start, len, posB0.coerceAtLeast(0L), speed, gA, gB, synced, swap)
     }
 
     // ---------------- smart order ----------------
@@ -148,7 +167,7 @@ object MixPlanner {
     }
 
     /** Smart order for AutoMix: close tempo, compatible key, smooth energy. */
-    fun smartOrder(tracks: List<Track>): List<Track> {
+    fun smartOrder(tracks: List<Track>, arc: Boolean = false): List<Track> {
         val n = tracks.size
         if (n < 3) return tracks.shuffled()
         val infos = tracks.map { MixAnalyzer.get(it.id) }
@@ -170,10 +189,26 @@ object MixPlanner {
         }
         fun c(i: Int, j: Int): Float = if (m != null) m[i][j] else cost(infos[i], infos[j]) + noise(i, j)
 
-        // greedy walk from a random start
+        // greedy walk from a random start (in arc mode: start calm, climb, peak, come down)
         val order = IntArray(n)
         val used = BooleanArray(n)
-        var cur = Random.nextInt(n)
+        fun arcTarget(step: Int): Float {
+            val t = step / (n - 1).toFloat()
+            return (0.18f + 0.72f * kotlin.math.sin(Math.PI * t.toDouble()).toFloat()).coerceIn(0f, 1f)
+        }
+        fun eOf(i: Int): Float = infos[i]?.energy ?: 0.5f
+        var cur = if (arc) {
+            var bi = 0
+            var bd = Float.MAX_VALUE
+            for (i in 0 until n) {
+                val d = abs(eOf(i) - arcTarget(0)) + Random.nextFloat() * 0.15f
+                if (d < bd) {
+                    bd = d
+                    bi = i
+                }
+            }
+            bi
+        } else Random.nextInt(n)
         order[0] = cur
         used[cur] = true
         for (step in 1 until n) {
@@ -181,7 +216,8 @@ object MixPlanner {
             var bestCost = Float.MAX_VALUE
             for (j in 0 until n) {
                 if (used[j]) continue
-                val cc = c(cur, j)
+                var cc = c(cur, j)
+                if (arc) cc += 2.5f * abs(eOf(j) - arcTarget(step))
                 if (cc < bestCost) {
                     bestCost = cc
                     best = j
@@ -193,7 +229,7 @@ object MixPlanner {
         }
 
         // 2-opt clean-up (keeps the first song)
-        if (n <= 300) {
+        if (n <= 300 && !arc) {
             var pass = 0
             var improved = true
             while (improved && pass < 25) {

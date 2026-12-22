@@ -43,10 +43,22 @@ class VisualizerView @JvmOverloads constructor(
         val bw = slot * 0.62f
         val h = height.toFloat()
         var moving = false
+        val live = System.currentTimeMillis() - Fx.lastMeterAt < 500
         for (i in 0 until n) {
             val wave = 0.5f + 0.5f * sin(t * speed[i] + phase[i])
             val env = 0.45f + 0.55f * (0.5f + 0.5f * sin(t * 1.3f + i * 0.35f))
-            val target = if (active) 0.12f + 0.88f * wave * env else 0.06f
+            val target = when {
+                !active -> 0.06f
+                live -> {
+                    // real audio: bass on the left, highs on the right
+                    val x = if (n > 1) i / (n - 1f) else 0f
+                    val v = Fx.bass * (1f - x) * (1f - x) * 1.1f +
+                        Fx.mid * 2f * x * (1f - x) * 1.4f +
+                        Fx.high * x * x * 1.3f
+                    (0.06f + 0.94f * (v * (0.85f + 0.3f * wave)).coerceIn(0f, 1f))
+                }
+                else -> 0.12f + 0.88f * wave * env
+            }
             level[i] += (target - level[i]) * 0.18f
             if (abs(target - level[i]) > 0.01f) moving = true
             val barH = (h * level[i]).coerceAtLeast(bw)

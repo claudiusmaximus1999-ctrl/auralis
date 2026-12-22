@@ -37,3 +37,12 @@ trimming, tempo + beat matching, smart order. CI workflow publishes the APK unde
 - Smart order uses tempo + key + energy (greedy + 2-opt).
 - Silence skipping retries safely, applies late, and can run in normal playback (Settings).
 - Calmer animations everywhere (one shared motion style).
+
+## v1.6
+- Bigger selection bars (large icons), plus Play next / Add to queue, Favourites, per-song transition setting.
+- AutoMix engine rebuilt: the next song is pre-rolled muted and beat-locked before it becomes audible, then a phase-locked hand-over removes the glitch at the start of the next song. Bass-swap on club-style blends, key/energy-aware blend length, energy-arc ordering, transition preview, volume levelling.
+- Resume where you left off, mini-player gestures (swipe left/right = next/previous, swipe down = dismiss, tap the strip to seek).
+- Better search (artist/album, accent-insensitive, recent searches), Undo bar instead of confirmations.
+- Real audio visualizer, synced lyrics from .lrc files, in-app 5-band equalizer, seek-bar markers where silence is skipped.
+- Themes: Dark, AMOLED, Light, plus album-art tint.
+- Gapless: ExoPlayer is already gapless when files carry encoder-delay info; nothing in Auralis interferes with it.

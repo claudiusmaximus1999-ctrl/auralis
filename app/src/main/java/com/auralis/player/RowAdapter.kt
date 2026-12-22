@@ -111,7 +111,7 @@ class RowAdapter : RecyclerView.Adapter<RowAdapter.VH>() {
         val id = r.trackId
         val current = id != null && id == playingId
         val isSelected = id != null && selected.contains(id)
-        holder.title.setTextColor(if (current) Color.parseColor("#FF3D8B") else Color.WHITE)
+        holder.title.setTextColor(if (current) Color.parseColor("#FF3D8B") else holder.itemView.context.themeColor(R.attr.cTextHi))
         if (holder.check != null) {
             holder.itemView.setBackgroundColor(
                 if (isSelected) Color.parseColor("#33FF3D8B") else Color.TRANSPARENT

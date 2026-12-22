@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:fitsSystemWindows="true">
@@ -29,7 +30,7 @@
                     android:layout_weight="1"
                     android:fontFamily="sans-serif-black"
                     android:text="@string/app_name"
-                    android:textColor="#FFFFFF"
+                    android:textColor="?attr/cTextHi"
                     android:textSize="22sp" />
 
                 <TextView
@@ -38,7 +39,7 @@
                     android:layout_height="wrap_content"
                     android:padding="14dp"
                     android:text="🔎"
-                    android:textColor="#E6DBFF"
+                    android:textColor="?attr/cTextSoft"
                     android:textSize="20sp" />
 
                 <TextView
@@ -50,7 +51,7 @@
                     android:paddingStart="8dp"
                     android:paddingEnd="18dp"
                     android:text="⚙"
-                    android:textColor="#E6DBFF"
+                    android:textColor="?attr/cTextSoft"
                     android:textSize="22sp" />
             </LinearLayout>
 
@@ -74,8 +75,8 @@
                     android:inputType="text"
                     android:maxLines="1"
                     android:padding="13dp"
-                    android:textColor="#FFFFFF"
-                    android:textColorHint="#8878AC"
+                    android:textColor="?attr/cTextHi"
+                    android:textColorHint="?attr/cHint"
                     android:textSize="15sp" />
 
                 <TextView
@@ -84,7 +85,7 @@
                     android:layout_height="wrap_content"
                     android:padding="14dp"
                     android:text="✕"
-                    android:textColor="#E6DBFF"
+                    android:textColor="?attr/cTextSoft"
                     android:textSize="18sp" />
             </LinearLayout>
 
@@ -162,7 +163,7 @@
                     android:paddingEnd="20dp"
                     android:paddingBottom="8dp"
                     android:text="‹"
-                    android:textColor="#FFFFFF"
+                    android:textColor="?attr/cTextHi"
                     android:textSize="34sp" />
 
                 <View
@@ -176,7 +177,7 @@
                     android:layout_height="wrap_content"
                     android:padding="14dp"
                     android:text="⋯"
-                    android:textColor="#FFFFFF"
+                    android:textColor="?attr/cTextHi"
                     android:textSize="26sp" />
             </LinearLayout>
 
@@ -210,7 +211,7 @@
                         android:ellipsize="end"
                         android:fontFamily="sans-serif-black"
                         android:maxLines="2"
-                        android:textColor="#FFFFFF"
+                        android:textColor="?attr/cTextHi"
                         android:textSize="26sp" />
 
                     <TextView
@@ -218,7 +219,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:textColor="#9E8FBF"
+                        android:textColor="?attr/cTextLow"
                         android:textSize="14sp" />
                 </LinearLayout>
             </LinearLayout>
@@ -261,7 +262,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="6dp"
-                    android:textColor="#B9A9E0"
+                    android:textColor="?attr/cTextMid"
                     android:textSize="12sp" />
 
                 <com.auralis.player.ProgressBarView
@@ -291,19 +292,25 @@
             android:orientation="vertical">
 
             <FrameLayout
+                android:id="@+id/miniSeek"
                 android:layout_width="match_parent"
-                android:layout_height="3dp"
-                android:layout_marginStart="18dp"
-                android:layout_marginTop="1dp"
-                android:layout_marginEnd="18dp"
-                android:background="#33FFFFFF">
+                android:layout_height="22dp"
+                android:paddingStart="18dp"
+                android:paddingEnd="18dp">
 
-                <View
-                    android:id="@+id/miniFill"
+                <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:background="@drawable/bg_bar_fill"
-                    android:scaleX="0" />
+                    android:layout_height="4dp"
+                    android:layout_gravity="center_vertical"
+                    android:background="?attr/cLine">
+
+                    <View
+                        android:id="@+id/miniFill"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_bar_fill"
+                        android:scaleX="0" />
+                </FrameLayout>
             </FrameLayout>
 
             <LinearLayout
@@ -335,7 +342,7 @@
                         android:ellipsize="end"
                         android:maxLines="1"
                         android:text="@string/nothing_playing"
-                        android:textColor="#FFFFFF"
+                        android:textColor="?attr/cTextHi"
                         android:textSize="15sp"
                         android:textStyle="bold" />
 
@@ -346,7 +353,7 @@
                         android:ellipsize="end"
                         android:maxLines="1"
                         android:text="@string/tap_to_start"
-                        android:textColor="#B9A9E0"
+                        android:textColor="?attr/cTextMid"
                         android:textSize="12sp" />
                 </LinearLayout>
 
@@ -373,9 +380,9 @@
     <LinearLayout
         android:id="@+id/selBar"
         android:layout_width="match_parent"
-        android:layout_height="60dp"
+        android:layout_height="76dp"
         android:layout_gravity="top"
-        android:background="#241649"
+        android:background="?attr/cMini"
         android:elevation="6dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
@@ -389,8 +396,8 @@
             android:paddingStart="20dp"
             android:paddingEnd="20dp"
             android:text="✕"
-            android:textColor="#FFFFFF"
-            android:textSize="20sp" />
+            android:textColor="?attr/cTextHi"
+            android:textSize="26sp" />
 
         <TextView
             android:id="@+id/selCount"
@@ -398,8 +405,8 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:fontFamily="sans-serif-medium"
-            android:textColor="#FFFFFF"
-            android:textSize="18sp" />
+            android:textColor="?attr/cTextHi"
+            android:textSize="22sp" />
 
         <TextView
             android:id="@+id/selAll"
@@ -410,28 +417,45 @@
             android:paddingEnd="20dp"
             android:text="@string/sel_all"
             android:textColor="#FF3D8B"
-            android:textSize="16sp" />
+            android:textSize="19sp" />
     </LinearLayout>
 
-    <LinearLayout
+    <HorizontalScrollView
         android:id="@+id/actionBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
-        android:background="#241649"
+        android:background="?attr/cMini"
         android:elevation="8dp"
-        android:orientation="horizontal"
+        android:overScrollMode="never"
+        android:scrollbars="none"
         android:visibility="gone">
 
-        <TextView android:id="@+id/actAdd" style="@style/ActionCell" android:text="@string/act_add" />
-        <TextView android:id="@+id/actShare" style="@style/ActionCell" android:text="@string/act_share" />
-        <TextView android:id="@+id/actDelete" style="@style/ActionCell" android:text="@string/act_delete" />
-        <TextView
-            android:id="@+id/actRemove"
-            style="@style/ActionCell"
-            android:text="@string/act_remove"
-            android:visibility="gone" />
-    </LinearLayout>
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="360dp"
+            android:orientation="horizontal"
+            android:paddingTop="6dp"
+            android:paddingBottom="10dp">
+
+            <TextView android:id="@+id/actAdd" style="@style/ActionCell" android:text="@string/act_add" />
+            <TextView android:id="@+id/actQueue" style="@style/ActionCell" android:text="@string/act_queue" />
+            <TextView android:id="@+id/actFav" style="@style/ActionCell" android:text="@string/act_fav" />
+            <TextView android:id="@+id/actShare" style="@style/ActionCell" android:text="@string/act_share" />
+            <TextView
+                android:id="@+id/actTrans"
+                style="@style/ActionCell"
+                android:text="@string/act_trans"
+                android:visibility="gone" />
+            <TextView android:id="@+id/actDelete" style="@style/ActionCell" android:text="@string/act_delete" />
+            <TextView
+                android:id="@+id/actRemove"
+                style="@style/ActionCell"
+                android:text="@string/act_remove"
+                android:visibility="gone" />
+        </LinearLayout>
+    </HorizontalScrollView>
 
     <!-- ============ NOW PLAYING (full screen) ============ -->
     <LinearLayout
@@ -473,9 +497,15 @@
                 android:textColor="#E6DBFF"
                 android:textSize="12sp" />
 
-            <View
+            <TextView
+                android:id="@+id/ovFav"
                 android:layout_width="46dp"
-                android:layout_height="1dp" />
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:padding="10dp"
+                android:text="♡"
+                android:textColor="#FFFFFF"
+                android:textSize="26sp" />
         </LinearLayout>
 
         <FrameLayout
@@ -492,6 +522,25 @@
                 android:clipToOutline="true"
                 android:elevation="14dp"
                 android:scaleType="centerCrop" />
+
+            <ScrollView
+                android:id="@+id/ovLyricsScroll"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:fadingEdge="vertical"
+                android:overScrollMode="never"
+                android:requiresFadingEdge="vertical"
+                android:scrollbars="none"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:id="@+id/ovLyricsBody"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingTop="40dp"
+                    android:paddingBottom="80dp" />
+            </ScrollView>
         </FrameLayout>
 
         <TextView
@@ -522,11 +571,22 @@
             android:layout_height="56dp"
             android:layout_marginTop="14dp" />
 
-        <SeekBar
-            android:id="@+id/ovSeek"
+        <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp" />
+            android:layout_marginTop="6dp">
+
+            <com.auralis.player.SkipMarksView
+                android:id="@+id/ovMarks"
+                android:layout_width="match_parent"
+                android:layout_height="12dp"
+                android:layout_gravity="center_vertical" />
+
+            <SeekBar
+                android:id="@+id/ovSeek"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+        </FrameLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -581,8 +641,55 @@
             <TextView android:id="@+id/ovSpeed" style="@style/ChipText" android:text="@string/speed_fmt_default" />
             <TextView android:id="@+id/ovSleep" style="@style/ChipText" android:text="@string/sleep_off" />
             <TextView android:id="@+id/ovEq" style="@style/ChipText" android:text="@string/equalizer" />
-            <TextView android:id="@+id/ovMix" style="@style/ChipText" android:text="@string/mix_chip_off" />
         </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <TextView android:id="@+id/ovMix" style="@style/ChipText" android:text="@string/mix_chip_off" />
+            <TextView android:id="@+id/ovLyrics" style="@style/ChipText" android:text="@string/ov_lyrics" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- ============ UNDO BAR ============ -->
+    <LinearLayout
+        android:id="@+id/undoBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="104dp"
+        android:background="@drawable/bg_mini"
+        android:elevation="18dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="18dp"
+        android:paddingEnd="6dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/undoText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:paddingTop="16dp"
+            android:paddingBottom="16dp"
+            android:textColor="?attr/cTextHi"
+            android:textSize="15sp" />
+
+        <TextView
+            android:id="@+id/undoBtn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-black"
+            android:padding="16dp"
+            android:text="@string/undo"
+            android:textColor="#FF3D8B"
+            android:textSize="15sp" />
     </LinearLayout>
 
     <!-- ============ BOTTOM SHEET ============ -->
@@ -626,7 +733,7 @@
                 android:fontFamily="sans-serif-black"
                 android:paddingTop="14dp"
                 android:paddingBottom="8dp"
-                android:textColor="#FFFFFF"
+                android:textColor="?attr/cTextHi"
                 android:textSize="20sp" />
 
             <com.auralis.player.MaxHeightScrollView
@@ -671,7 +778,7 @@
             android:fontFamily="sans-serif-black"
             android:gravity="center"
             android:text="@string/ob_title"
-            android:textColor="#FFFFFF"
+            android:textColor="?attr/cTextHi"
             android:textSize="28sp" />
 
         <TextView
@@ -681,7 +788,7 @@
             android:layout_marginTop="12dp"
             android:gravity="center"
             android:text="@string/ob_body"
-            android:textColor="#B9A9E0"
+            android:textColor="?attr/cTextMid"
             android:textSize="15sp" />
 
         <TextView

@@ -16,7 +16,7 @@ class ProgressBarView @JvmOverloads constructor(
     ctx: Context, attrs: AttributeSet? = null
 ) : View(ctx, attrs) {
 
-    private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x26FFFFFF }
+    private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ctx.themeColor(R.attr.cLine) }
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val shinePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()

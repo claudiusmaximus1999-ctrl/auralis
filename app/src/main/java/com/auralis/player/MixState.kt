@@ -16,4 +16,13 @@ object MixState {
 
     /** Skip silence in normal playback too (not only in AutoMix). */
     @Volatile var skipSilence = false
+
+    /** Volume levelling in normal playback too. */
+    @Volatile var levelVolume = false
+
+    /** Per-song transition override: id -> 1 hard cut, 2 long blend. */
+    @Volatile var overrides: Map<Long, Int> = emptyMap()
+
+    /** Transition preview: plays only the seconds around each song junction. */
+    @Volatile var preview = false
 }
