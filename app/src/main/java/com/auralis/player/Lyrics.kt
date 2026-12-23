@@ -71,15 +71,26 @@ object Lyrics {
         for (f in folders) walk(ctx, tree, f, out, depth + 1)
     }
 
-    /** Call from a background thread. */
-    fun find(ctx: Context, t: Track): LyricsData? {
-        val map = index
-        if (map.isEmpty()) return null
+    private fun keysOf(t: Track): List<String> {
         val keys = ArrayList<String>()
         if (t.fileName.isNotEmpty()) keys.add(Text.norm(t.fileName.substringBeforeLast('.')))
         keys.add(Text.norm("${t.artist} - ${t.title}"))
         keys.add(Text.norm(t.title))
-        val uri = keys.firstNotNullOfOrNull { map[it] } ?: return null
+        return keys
+    }
+
+    /** Quick check (no file reading) used for the little lyrics badge in lists. */
+    fun has(t: Track): Boolean {
+        val map = index
+        if (map.isEmpty()) return false
+        return keysOf(t).any { map.containsKey(it) }
+    }
+
+    /** Call from a background thread. */
+    fun find(ctx: Context, t: Track): LyricsData? {
+        val map = index
+        if (map.isEmpty()) return null
+        val uri = keysOf(t).firstNotNullOfOrNull { map[it] } ?: return null
         return try {
             val text = ctx.contentResolver.openInputStream(uri)?.use { ins ->
                 BufferedReader(InputStreamReader(ins, Charsets.UTF_8)).readText()

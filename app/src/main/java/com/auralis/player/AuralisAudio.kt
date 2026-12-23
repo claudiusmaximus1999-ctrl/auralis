@@ -18,10 +18,10 @@ import kotlin.math.sqrt
 
 /** Equalizer settings shared by both players, plus the live level meter for the visualizer. */
 object Fx {
-    val FREQS = floatArrayOf(60f, 230f, 910f, 3600f, 12000f)
+    val FREQS = floatArrayOf(31f, 63f, 125f, 250f, 500f, 1000f, 2000f, 4000f, 8000f, 16000f)
 
     @Volatile var eqOn = false
-    val gains = FloatArray(5)          // dB, -12 .. +12
+    val gains = FloatArray(10)          // dB, -12 .. +12
     @Volatile var version = 0
 
     // live meter written by the main player's processor (0..1)
@@ -37,7 +37,7 @@ object Fx {
     }
 
     fun setAll(values: FloatArray) {
-        for (i in 0 until 5) gains[i] = values.getOrElse(i) { 0f }.coerceIn(-12f, 12f)
+        for (i in 0 until gains.size) gains[i] = values.getOrElse(i) { 0f }.coerceIn(-12f, 12f)
         version++
     }
 
@@ -46,13 +46,22 @@ object Fx {
         version++
     }
 
+    /** id, then ten gains (31 Hz .. 16 kHz). */
     val presets: List<Pair<String, FloatArray>> = listOf(
-        "Flat" to floatArrayOf(0f, 0f, 0f, 0f, 0f),
-        "Bass" to floatArrayOf(7f, 4f, 0f, 0f, 0f),
-        "Vocal" to floatArrayOf(-2f, 0f, 4f, 3f, 0f),
-        "Treble" to floatArrayOf(0f, 0f, 0f, 4f, 7f),
-        "Rock" to floatArrayOf(5f, 2f, -3f, 3f, 5f),
-        "Club" to floatArrayOf(6f, 3f, 1f, 2f, 4f)
+        "custom" to FloatArray(10),
+        "bass" to floatArrayOf(7f, 6f, 5f, 3f, 1f, 0f, 0f, 0f, 0f, 0f),
+        "vocal" to floatArrayOf(-2f, -2f, -1f, 1f, 3f, 4f, 3f, 1f, 0f, -1f),
+        "treble" to floatArrayOf(0f, 0f, 0f, 0f, 0f, 1f, 3f, 5f, 6f, 7f),
+        "normal" to FloatArray(10),
+        "pop" to floatArrayOf(-1f, 0f, 2f, 4f, 4f, 3f, 1f, 0f, -1f, -2f),
+        "electronic" to floatArrayOf(5f, 4f, 1f, 0f, -2f, 2f, 1f, 2f, 4f, 5f),
+        "metal" to floatArrayOf(4f, 3f, 0f, 2f, -2f, -1f, 2f, 4f, 5f, 4f),
+        "rnb" to floatArrayOf(3f, 6f, 5f, 1f, -2f, -1f, 2f, 2f, 3f, 3f),
+        "folk" to floatArrayOf(3f, 2f, 0f, 1f, 2f, 3f, 2f, 1f, 3f, 3f),
+        "dance" to floatArrayOf(6f, 5f, 3f, 0f, 1f, 3f, 4f, 3f, 1f, 0f),
+        "jazz" to floatArrayOf(3f, 2f, 1f, 2f, -2f, -2f, 0f, 1f, 2f, 3f),
+        "classical" to floatArrayOf(4f, 3f, 2f, 1f, -1f, -1f, 0f, 2f, 3f, 4f),
+        "latin" to floatArrayOf(3f, 1f, 0f, 0f, -2f, -2f, -2f, 0f, 3f, 5f)
     )
 }
 
@@ -69,7 +78,8 @@ class FxProcessor(private val meter: Boolean) : BaseAudioProcessor() {
 
     private var sr = 44100
     private var ch = 2
-    private val stages = 6   // 5 EQ bands + 1 high-pass
+    private val stages = 11   // 10 EQ bands + 1 high-pass
+    private val hpStage = 10
     private var b0 = FloatArray(stages)
     private var b1 = FloatArray(stages)
     private var b2 = FloatArray(stages)
@@ -118,7 +128,7 @@ class FxProcessor(private val meter: Boolean) : BaseAudioProcessor() {
         seenVersion = ver
         seenHp = hp
         var maxBoost = 0f
-        for (i in 0 until 5) {
+        for (i in 0 until 10) {
             val db = Fx.gains[i]
             val f = Fx.FREQS[i]
             val use = Fx.eqOn && abs(db) >= 0.05f && f < 0.45f * sr
@@ -127,7 +137,7 @@ class FxProcessor(private val meter: Boolean) : BaseAudioProcessor() {
             if (db > maxBoost) maxBoost = db
             val amp = 10.0.pow(db / 40.0)
             val w0 = 2.0 * PI * f / sr
-            val alpha = sin(w0) / (2.0 * 1.1)
+            val alpha = sin(w0) / (2.0 * 1.5)
             val c = cos(w0)
             val a0 = 1.0 + alpha / amp
             b0[i] = ((1.0 + alpha * amp) / a0).toFloat()
@@ -138,18 +148,18 @@ class FxProcessor(private val meter: Boolean) : BaseAudioProcessor() {
         }
         // 2nd order Butterworth high-pass
         if (hp > 25f && hp < 0.45f * sr) {
-            on[5] = true
+            on[hpStage] = true
             val w0 = 2.0 * PI * hp / sr
             val alpha = sin(w0) / (2.0 * 0.7071)
             val c = cos(w0)
             val a0 = 1.0 + alpha
-            b0[5] = (((1.0 + c) / 2.0) / a0).toFloat()
-            b1[5] = ((-(1.0 + c)) / a0).toFloat()
-            b2[5] = (((1.0 + c) / 2.0) / a0).toFloat()
-            a1[5] = ((-2.0 * c) / a0).toFloat()
-            a2[5] = ((1.0 - alpha) / a0).toFloat()
+            b0[hpStage] = (((1.0 + c) / 2.0) / a0).toFloat()
+            b1[hpStage] = ((-(1.0 + c)) / a0).toFloat()
+            b2[hpStage] = (((1.0 + c) / 2.0) / a0).toFloat()
+            a1[hpStage] = ((-2.0 * c) / a0).toFloat()
+            a2[hpStage] = ((1.0 - alpha) / a0).toFloat()
         } else {
-            on[5] = false
+            on[hpStage] = false
         }
         preGain = if (maxBoost > 0f) 10.0.pow(-0.6 * maxBoost / 20.0).toFloat() else 1f
         anyStage = false

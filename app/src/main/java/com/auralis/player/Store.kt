@@ -249,10 +249,15 @@ class Store(context: Context) {
 
     var eqGains: FloatArray
         get() {
-            val parts = (prefs.getString("eq_gains", "0,0,0,0,0") ?: "0,0,0,0,0").split(",")
-            return FloatArray(5) { parts.getOrNull(it)?.toFloatOrNull() ?: 0f }
+            val parts = (prefs.getString("eq_gains10", "") ?: "").split(",")
+            return FloatArray(10) { parts.getOrNull(it)?.toFloatOrNull() ?: 0f }
         }
-        set(v) = prefs.edit().putString("eq_gains", v.joinToString(",")).apply()
+        set(v) = prefs.edit().putString("eq_gains10", v.joinToString(",")).apply()
+
+    /** Name of the last chosen equalizer preset tile ("custom" when moved by hand). */
+    var eqPreset: String
+        get() = prefs.getString("eq_preset", "normal") ?: "normal"
+        set(v) = prefs.edit().putString("eq_preset", v).apply()
 
     /** Folder the person picked for .lrc lyric files (a content:// tree URI). */
     var lyricsTree: String?

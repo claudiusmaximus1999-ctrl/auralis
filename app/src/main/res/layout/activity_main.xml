@@ -28,10 +28,11 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:fontFamily="sans-serif-black"
+                    android:fontFamily="sans-serif-medium"
                     android:text="@string/app_name"
                     android:textColor="?attr/cTextHi"
-                    android:textSize="22sp" />
+                    android:textSize="24sp"
+                    android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/searchBtn"
@@ -103,10 +104,10 @@
                     android:orientation="horizontal">
 
                     <TextView android:id="@+id/tab0" style="@style/TabText" android:text="@string/tab_songs" />
-                    <TextView android:id="@+id/tab1" style="@style/TabText" android:text="@string/tab_albums" />
-                    <TextView android:id="@+id/tab2" style="@style/TabText" android:text="@string/tab_artists" />
-                    <TextView android:id="@+id/tab3" style="@style/TabText" android:text="@string/tab_folders" />
                     <TextView android:id="@+id/tab4" style="@style/TabText" android:text="@string/tab_playlists" />
+                    <TextView android:id="@+id/tab3" style="@style/TabText" android:text="@string/tab_folders" />
+                    <TextView android:id="@+id/tab2" style="@style/TabText" android:text="@string/tab_artists" />
+                    <TextView android:id="@+id/tab1" style="@style/TabText" android:text="@string/tab_albums" />
                 </LinearLayout>
             </HorizontalScrollView>
 
@@ -127,7 +128,7 @@
                     android:maxLines="1"
                     android:paddingTop="6dp"
                     android:paddingBottom="4dp"
-                    android:textColor="#FF3D8B"
+                    android:textColor="#3AA0FF"
                     android:textSize="13sp" />
 
                 <TextView
@@ -184,44 +185,36 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp">
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
 
                 <ImageView
                     android:id="@+id/plArt"
-                    android:layout_width="104dp"
-                    android:layout_height="104dp"
-                    android:background="@drawable/bg_round"
+                    android:layout_width="132dp"
+                    android:layout_height="132dp"
+                    android:background="@drawable/bg_art"
                     android:clipToOutline="true"
                     android:scaleType="centerCrop" />
 
-                <LinearLayout
-                    android:layout_width="0dp"
+                <TextView
+                    android:id="@+id/plName"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="16dp"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
+                    android:layout_marginTop="12dp"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
+                    android:maxLines="1"
+                    android:textColor="?attr/cTextHi"
+                    android:textSize="24sp"
+                    android:textStyle="bold" />
 
-                    <TextView
-                        android:id="@+id/plName"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:ellipsize="end"
-                        android:fontFamily="sans-serif-black"
-                        android:maxLines="2"
-                        android:textColor="?attr/cTextHi"
-                        android:textSize="26sp" />
-
-                    <TextView
-                        android:id="@+id/plMeta"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:textColor="?attr/cTextLow"
-                        android:textSize="14sp" />
-                </LinearLayout>
+                <TextView
+                    android:id="@+id/plMeta"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="?attr/cTextLow"
+                    android:textSize="14sp" />
             </LinearLayout>
 
             <LinearLayout
@@ -233,12 +226,15 @@
                 <TextView
                     android:id="@+id/plPlay"
                     style="@style/PillBtn"
-                    android:background="@drawable/bg_btn_grad"
+                    android:background="@drawable/bg_pill_blue"
+                    android:textColor="#4DA6FF"
                     android:text="@string/pl_play" />
 
                 <TextView
                     android:id="@+id/plShuffle"
                     style="@style/PillBtn"
+                    android:background="@drawable/bg_pill_blue"
+                    android:textColor="#4DA6FF"
                     android:text="@string/pl_shuffle" />
 
                 <TextView
@@ -363,6 +359,14 @@
                     android:layout_height="24dp"
                     android:layout_marginEnd="6dp" />
 
+                <ImageView
+                    android:id="@+id/miniShuffle"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="6dp"
+                    android:padding="9dp"
+                    android:src="@drawable/ic_shuffle" />
+
                 <TextView
                     android:id="@+id/miniPlay"
                     android:layout_width="46dp"
@@ -416,7 +420,7 @@
             android:paddingStart="20dp"
             android:paddingEnd="20dp"
             android:text="@string/sel_all"
-            android:textColor="#FF3D8B"
+            android:textColor="#3AA0FF"
             android:textSize="19sp" />
     </LinearLayout>
 
@@ -462,65 +466,41 @@
         android:id="@+id/overlay"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#0B0615"
+        android:background="#2A2A2C"
         android:clickable="true"
         android:focusable="true"
         android:orientation="vertical"
-        android:paddingStart="20dp"
-        android:paddingTop="8dp"
-        android:paddingEnd="20dp"
-        android:paddingBottom="12dp"
+        android:paddingStart="22dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="22dp"
+        android:paddingBottom="8dp"
         android:visibility="gone">
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:id="@+id/ovClose"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:padding="10dp"
-                android:text="⌄"
-                android:textColor="#FFFFFF"
-                android:textSize="26sp" />
-
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:letterSpacing="0.2"
-                android:text="@string/now_playing"
-                android:textColor="#E6DBFF"
-                android:textSize="12sp" />
-
-            <TextView
-                android:id="@+id/ovFav"
-                android:layout_width="46dp"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                android:padding="10dp"
-                android:text="♡"
-                android:textColor="#FFFFFF"
-                android:textSize="26sp" />
-        </LinearLayout>
+        <ImageView
+            android:id="@+id/ovClose"
+            android:layout_width="44dp"
+            android:layout_height="30dp"
+            android:layout_gravity="center_horizontal"
+            android:alpha="0.6"
+            android:paddingTop="2dp"
+            android:paddingBottom="2dp"
+            android:src="@drawable/ic_chevron_down" />
 
         <FrameLayout
+            android:id="@+id/ovArtBox"
             android:layout_width="match_parent"
             android:layout_height="0dp"
+            android:layout_marginTop="4dp"
             android:layout_weight="1">
 
             <com.auralis.player.SquareImageView
                 android:id="@+id/ovArt"
-                android:layout_width="260dp"
+                android:layout_width="240dp"
                 android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:background="@drawable/bg_circle_art"
+                android:layout_gravity="top|center_horizontal"
+                android:background="@drawable/bg_art"
                 android:clipToOutline="true"
-                android:elevation="14dp"
+                android:elevation="10dp"
                 android:scaleType="centerCrop" />
 
             <ScrollView
@@ -543,38 +523,69 @@
             </ScrollView>
         </FrameLayout>
 
-        <TextView
-            android:id="@+id/ovTitle"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif-black"
-            android:gravity="center"
-            android:maxLines="2"
-            android:text="@string/nothing_playing"
-            android:textColor="#FFFFFF"
-            android:textSize="24sp" />
+            android:layout_marginTop="14dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/ovArtist"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:gravity="center"
-            android:maxLines="1"
-            android:textColor="#D8CCFF"
-            android:textSize="15sp" />
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/ovTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
+                    android:maxLines="2"
+                    android:textColor="#EDEDED"
+                    android:textSize="26sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/ovArtist"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:alpha="0.7"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="#FFFFFF"
+                    android:textSize="15sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/ovFav"
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:gravity="center"
+                android:text="♡"
+                android:textColor="#FFFFFF"
+                android:textSize="26sp" />
+
+            <ImageView
+                android:id="@+id/ovMore"
+                android:layout_width="40dp"
+                android:layout_height="46dp"
+                android:padding="8dp"
+                android:src="@drawable/ic_more" />
+        </LinearLayout>
 
         <com.auralis.player.VisualizerView
             android:id="@+id/ovViz"
             android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:layout_marginTop="14dp" />
+            android:layout_height="44dp"
+            android:layout_marginTop="8dp" />
 
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp">
+            android:layout_marginTop="4dp">
 
             <com.auralis.player.SkipMarksView
                 android:id="@+id/ovMarks"
@@ -599,58 +610,189 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="0:00"
-                android:textColor="#B9A9E0" />
+                android:textColor="#FFFFFF"
+                android:alpha="0.7"
+                android:textSize="12sp" />
 
             <TextView
                 android:id="@+id/ovDur"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="0:00"
-                android:textColor="#B9A9E0" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:orientation="horizontal">
-
-            <TextView android:id="@+id/ovShuffle" style="@style/CtrlText" android:text="🔀" />
-            <TextView android:id="@+id/ovPrev" style="@style/CtrlText" android:text="⏮" />
-            <TextView
-                android:id="@+id/ovPlay"
-                android:layout_width="76dp"
-                android:layout_height="76dp"
-                android:layout_margin="6dp"
-                android:background="@drawable/bg_circle_btn"
-                android:elevation="8dp"
-                android:gravity="center"
-                android:text="▶"
                 android:textColor="#FFFFFF"
-                android:textSize="32sp" />
-            <TextView android:id="@+id/ovNext" style="@style/CtrlText" android:text="⏭" />
-            <TextView android:id="@+id/ovRepeat" style="@style/CtrlText" android:text="🔁" />
+                android:alpha="0.7"
+                android:textSize="12sp" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
             android:gravity="center"
             android:orientation="horizontal">
 
-            <TextView android:id="@+id/ovSpeed" style="@style/ChipText" android:text="@string/speed_fmt_default" />
-            <TextView android:id="@+id/ovSleep" style="@style/ChipText" android:text="@string/sleep_off" />
-            <TextView android:id="@+id/ovEq" style="@style/ChipText" android:text="@string/equalizer" />
+            <ImageView
+                android:id="@+id/ovPrev"
+                android:layout_width="0dp"
+                android:layout_height="64dp"
+                android:layout_weight="1"
+                android:padding="14dp"
+                android:src="@drawable/ic_prev" />
+
+            <ImageView
+                android:id="@+id/ovPlay"
+                android:layout_width="0dp"
+                android:layout_height="84dp"
+                android:layout_weight="1"
+                android:padding="14dp"
+                android:src="@drawable/ic_play" />
+
+            <ImageView
+                android:id="@+id/ovNext"
+                android:layout_width="0dp"
+                android:layout_height="64dp"
+                android:layout_weight="1"
+                android:padding="14dp"
+                android:src="@drawable/ic_next" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center"
+            android:layout_marginTop="6dp"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <TextView android:id="@+id/ovMix" style="@style/ChipText" android:text="@string/mix_chip_off" />
-            <TextView android:id="@+id/ovLyrics" style="@style/ChipText" android:text="@string/ov_lyrics" />
+            <ImageView
+                android:id="@+id/ovEq"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:padding="12dp"
+                android:src="@drawable/ic_eq" />
+
+            <TextView
+                android:id="@+id/ovLyricLine"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:maxLines="1"
+                android:text="@string/ov_lyrics_label"
+                android:textColor="#EDEDED"
+                android:textSize="14sp" />
+
+            <ImageView
+                android:id="@+id/ovQueue"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:padding="12dp"
+                android:src="@drawable/ic_queue" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- ============ QUEUE ============ -->
+    <LinearLayout
+        android:id="@+id/queuePanel"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#2A2A2C"
+        android:clickable="true"
+        android:elevation="12dp"
+        android:focusable="true"
+        android:orientation="vertical"
+        android:paddingTop="6dp"
+        android:theme="@style/Theme.Auralis"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/qClose"
+            android:layout_width="44dp"
+            android:layout_height="30dp"
+            android:layout_gravity="center_horizontal"
+            android:alpha="0.7"
+            android:src="@drawable/ic_chevron_down" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="22dp"
+            android:paddingEnd="22dp">
+
+            <TextView
+                android:id="@+id/qTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="sans-serif-medium"
+                android:text="@string/q_full_title"
+                android:textColor="#EDEDED"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/qCount"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#B5B5B8"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/queueList"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="8dp"
+            android:layout_weight="1"
+            android:clipToPadding="false" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingStart="16dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="14dp">
+
+            <TextView
+                android:id="@+id/qRepeatAll"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_margin="5dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_tile"
+                android:gravity="center"
+                android:text="🔁"
+                android:textColor="#EDEDED"
+                android:textSize="20sp" />
+
+            <TextView
+                android:id="@+id/qRepeatOne"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_margin="5dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_tile"
+                android:gravity="center"
+                android:text="🔂"
+                android:textColor="#EDEDED"
+                android:textSize="20sp" />
+
+            <TextView
+                android:id="@+id/qShuffle"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_margin="5dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_tile"
+                android:gravity="center"
+                android:text="🔀"
+                android:textColor="#EDEDED"
+                android:textSize="20sp" />
         </LinearLayout>
     </LinearLayout>
 
@@ -688,7 +830,7 @@
             android:fontFamily="sans-serif-black"
             android:padding="16dp"
             android:text="@string/undo"
-            android:textColor="#FF3D8B"
+            android:textColor="#3AA0FF"
             android:textSize="15sp" />
     </LinearLayout>
 

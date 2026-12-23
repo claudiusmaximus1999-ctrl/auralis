@@ -16,7 +16,10 @@ data class Row(
     val artTrack: Track?,
     val trackId: Long?,
     val onClick: () -> Unit,
-    val onLongClick: (() -> Unit)? = null
+    val onLongClick: (() -> Unit)? = null,
+    val badge: Boolean = false,
+    val count: String = "",
+    val isNew: Boolean = false
 )
 
 class RowAdapter : RecyclerView.Adapter<RowAdapter.VH>() {
@@ -69,15 +72,20 @@ class RowAdapter : RecyclerView.Adapter<RowAdapter.VH>() {
         val sub: TextView = v.findViewById(R.id.rowSub)
         val eq: VisualizerView? = v.findViewById(R.id.rowEq)
         val check: TextView? = v.findViewById(R.id.rowCheck)
+        val badge: TextView? = v.findViewById(R.id.rowBadge)
+        val count: TextView? = v.findViewById(R.id.rowCount)
         val handle: TextView? = v.findViewById(R.id.rowHandle)
     }
 
-    override fun getItemViewType(position: Int) = mode
+    override fun getItemViewType(position: Int) =
+        if (mode == 3 && items.getOrNull(position)?.isNew == true) 4 else mode
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
         val layout = when (viewType) {
             1 -> R.layout.item_card
             2 -> R.layout.item_queue
+            3 -> R.layout.item_plcard
+            4 -> R.layout.item_plnew
             else -> R.layout.item_row
         }
         return VH(LayoutInflater.from(parent.context).inflate(layout, parent, false))
@@ -87,6 +95,8 @@ class RowAdapter : RecyclerView.Adapter<RowAdapter.VH>() {
         val r = items[position]
         holder.title.text = r.title
         holder.sub.text = r.sub
+        holder.count?.text = r.count
+        holder.badge?.visibility = if (r.badge) View.VISIBLE else View.GONE
         ArtLoader.load(holder.itemView.context, r.artTrack, holder.art, 160)
         holder.itemView.setOnClickListener { r.onClick() }
         val long = r.onLongClick
@@ -111,10 +121,10 @@ class RowAdapter : RecyclerView.Adapter<RowAdapter.VH>() {
         val id = r.trackId
         val current = id != null && id == playingId
         val isSelected = id != null && selected.contains(id)
-        holder.title.setTextColor(if (current) Color.parseColor("#FF3D8B") else holder.itemView.context.themeColor(R.attr.cTextHi))
+        holder.title.setTextColor(if (current) Color.parseColor("#3AA0FF") else holder.itemView.context.themeColor(R.attr.cTextHi))
         if (holder.check != null) {
             holder.itemView.setBackgroundColor(
-                if (isSelected) Color.parseColor("#33FF3D8B") else Color.TRANSPARENT
+                if (isSelected) Color.parseColor("#333AA0FF") else Color.TRANSPARENT
             )
         }
         holder.handle?.let { h ->

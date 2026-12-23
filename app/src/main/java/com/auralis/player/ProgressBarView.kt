@@ -47,7 +47,7 @@ class ProgressBarView @JvmOverloads constructor(
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        fillPaint.shader = LinearGradient(0f, 0f, w.toFloat(), 0f, 0xFFFF3D8B.toInt(), 0xFF7C4DFF.toInt(), Shader.TileMode.CLAMP)
+        fillPaint.shader = LinearGradient(0f, 0f, w.toFloat(), 0f, 0xFF3AA0FF.toInt(), 0xFF1F7FEF.toInt(), Shader.TileMode.CLAMP)
     }
 
     override fun onAttachedToWindow() {

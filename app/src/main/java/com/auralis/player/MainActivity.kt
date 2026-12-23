@@ -9,6 +9,8 @@ import android.app.RecoverableSecurityException
 import android.content.ClipData
 import android.content.ComponentName
 import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Rect
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -29,6 +31,8 @@ import android.util.TypedValue
 import android.view.GestureDetector
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
+import android.view.VelocityTracker
+import android.view.ViewConfiguration
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
@@ -107,15 +111,16 @@ class MainActivity : AppCompatActivity() {
     private val sleepRunnable = Runnable {
         controller?.pause()
         sleepIdx = 0
-        ovSleep.setText(R.string.sleep_off)
     }
 
-    private val defaultColor = 0xFF2A0B5E.toInt()
+    private val defaultColor = 0xFF2A2A2C.toInt()
+    private val defaultFg = 0xFFE4E4E8.toInt()
+    private var overlayFg = 0xFFE4E4E8.toInt()
+    private var mixLabel = ""
     private val baseColor: Int get() = if (store.theme == 1) 0xFF000000.toInt() else 0xFF0B0615.toInt()
     private var overlayColor = defaultColor
     private var lastArtId = -2L
     private var obPermanentDenied = false
-    private lateinit var spin: ObjectAnimator
     private lateinit var pulse: ObjectAnimator
     private lateinit var sheet: Sheet
 
@@ -141,6 +146,7 @@ class MainActivity : AppCompatActivity() {
     private val lyricViews = ArrayList<TextView>()
     private var lyricIdx = -2
     private var marksKey = ""
+    private var slideDir = 1
     private lateinit var searchRow: View
     private lateinit var searchEdit: EditText
     private lateinit var status: TextView
@@ -167,17 +173,57 @@ class MainActivity : AppCompatActivity() {
     private lateinit var ovSeek: SeekBar
     private lateinit var ovPos: TextView
     private lateinit var ovDur: TextView
-    private lateinit var ovPlay: TextView
-    private lateinit var ovShuffle: TextView
-    private lateinit var ovRepeat: TextView
-    private lateinit var ovSpeed: TextView
-    private lateinit var ovSleep: TextView
-    private lateinit var ovMix: TextView
+    private lateinit var ovPlay: ImageView
+    private lateinit var ovPrev: ImageView
+    private lateinit var ovNext: ImageView
+    private lateinit var ovEq: ImageView
+    private lateinit var ovQueue: ImageView
+    private lateinit var ovMore: ImageView
+    private lateinit var ovClose: ImageView
+    private lateinit var ovLyricLine: TextView
+    private lateinit var ovArtBox: View
+    private lateinit var queuePanel: View
+    private lateinit var queueList: RecyclerView
+    private lateinit var qCount: TextView
+    private lateinit var qRepeatAll: TextView
+    private lateinit var qRepeatOne: TextView
+    private lateinit var qShuffle: TextView
+    private val qAdapter = RowAdapter().apply { mode = 2 }
+    private var queueOpen = false
+    private var qFrom = -1
+    private var qTo = -1
+    private val qTouch = ItemTouchHelper(object : ItemTouchHelper.Callback() {
+        override fun isLongPressDragEnabled() = false
+        override fun isItemViewSwipeEnabled() = false
+        override fun getMovementFlags(rv: RecyclerView, vh: RecyclerView.ViewHolder): Int =
+            ItemTouchHelper.Callback.makeMovementFlags(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0)
+
+        override fun onMove(
+            rv: RecyclerView, vh: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder
+        ): Boolean {
+            val f = vh.bindingAdapterPosition
+            val t = target.bindingAdapterPosition
+            if (qFrom < 0) qFrom = f
+            qTo = t
+            return qAdapter.moveItem(f, t)
+        }
+
+        override fun onSwiped(vh: RecyclerView.ViewHolder, direction: Int) {}
+
+        override fun clearView(rv: RecyclerView, vh: RecyclerView.ViewHolder) {
+            super.clearView(rv, vh)
+            val a = qFrom
+            val b = qTo
+            qFrom = -1
+            qTo = -1
+            if (a >= 0 && b >= 0 && a != b) controller?.moveMediaItem(a, b)
+        }
+    })
+    private lateinit var miniShuffle: ImageView
     private lateinit var root: View
     private lateinit var miniBar: View
     private lateinit var miniSeek: View
     private lateinit var ovFav: TextView
-    private lateinit var ovLyrics: TextView
     private lateinit var ovLyricsScroll: ScrollView
     private lateinit var ovLyricsBody: LinearLayout
     private lateinit var ovMarks: SkipMarksView
@@ -211,10 +257,12 @@ class MainActivity : AppCompatActivity() {
         override fun handleOnBackPressed() {
             when {
                 sheet.isOpen -> sheet.hide()
+                queueOpen -> closeQueue()
                 selectionMode -> exitSelection()
                 overlayOpen -> closeOverlay()
                 searchOpen -> closeSearch()
                 drillSource != null -> {
+                    slideDir = -1
                     clearDrill()
                     refresh(animate = true)
                 }
@@ -257,7 +305,8 @@ class MainActivity : AppCompatActivity() {
                 store.lyricsTree = uri.toString()
                 toast(R.string.lyr_folder_set)
                 lyricsTrackId = -1L
-                if (lyricsOn) loadLyrics()
+                reindexLyrics()
+                if (store.lyricsTree != null) loadLyrics()
             }
         }
 
@@ -296,7 +345,7 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 if (!userSeeking) ovPos.text = RowAdapter.format(p)
-                if (lyricsOn) tickLyrics(p)
+                tickLyrics(p)
             }
             ui.postDelayed(this, 400)
         }
@@ -327,7 +376,6 @@ class MainActivity : AppCompatActivity() {
         miniBar = findViewById(R.id.miniBar)
         miniSeek = findViewById(R.id.miniSeek)
         ovFav = findViewById(R.id.ovFav)
-        ovLyrics = findViewById(R.id.ovLyrics)
         ovLyricsScroll = findViewById(R.id.ovLyricsScroll)
         ovLyricsBody = findViewById(R.id.ovLyricsBody)
         ovMarks = findViewById(R.id.ovMarks)
@@ -366,11 +414,21 @@ class MainActivity : AppCompatActivity() {
         ovPos = findViewById(R.id.ovPos)
         ovDur = findViewById(R.id.ovDur)
         ovPlay = findViewById(R.id.ovPlay)
-        ovShuffle = findViewById(R.id.ovShuffle)
-        ovRepeat = findViewById(R.id.ovRepeat)
-        ovSpeed = findViewById(R.id.ovSpeed)
-        ovSleep = findViewById(R.id.ovSleep)
-        ovMix = findViewById(R.id.ovMix)
+        ovPrev = findViewById(R.id.ovPrev)
+        ovNext = findViewById(R.id.ovNext)
+        ovEq = findViewById(R.id.ovEq)
+        ovQueue = findViewById(R.id.ovQueue)
+        ovMore = findViewById(R.id.ovMore)
+        ovClose = findViewById(R.id.ovClose)
+        ovLyricLine = findViewById(R.id.ovLyricLine)
+        ovArtBox = findViewById(R.id.ovArtBox)
+        queuePanel = findViewById(R.id.queuePanel)
+        queueList = findViewById(R.id.queueList)
+        qCount = findViewById(R.id.qCount)
+        qRepeatAll = findViewById(R.id.qRepeatAll)
+        qRepeatOne = findViewById(R.id.qRepeatOne)
+        qShuffle = findViewById(R.id.qShuffle)
+        miniShuffle = findViewById(R.id.miniShuffle)
         plArt = findViewById(R.id.plArt)
         plName = findViewById(R.id.plName)
         plMeta = findViewById(R.id.plMeta)
@@ -394,11 +452,38 @@ class MainActivity : AppCompatActivity() {
             bigIcon(findViewById(id))
         }
 
-        spin = ObjectAnimator.ofFloat(ovArt, View.ROTATION, 0f, 360f).apply {
-            duration = 18_000
-            interpolator = LinearInterpolator()
-            repeatCount = ValueAnimator.INFINITE
+        ovArtBox.addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ ->
+            val side = minOf(r - l, b - t)
+            if (side > 0 && ovArt.layoutParams.width != side) {
+                ovArt.layoutParams.width = side
+                ovArt.requestLayout()
+            }
         }
+        applyFg(defaultFg)
+        queueList.layoutManager = LinearLayoutManager(this)
+        queueList.adapter = qAdapter
+        qTouch.attachToRecyclerView(queueList)
+        qAdapter.dragStarter = { vh -> qTouch.startDrag(vh) }
+        findViewById<View>(R.id.qClose).setOnClickListener { closeQueue() }
+        qRepeatAll.setOnClickListener {
+            controller?.let {
+                it.repeatMode = if (it.repeatMode == Player.REPEAT_MODE_ALL) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ALL
+            }
+        }
+        qRepeatOne.setOnClickListener {
+            controller?.let {
+                it.repeatMode = if (it.repeatMode == Player.REPEAT_MODE_ONE) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE
+            }
+        }
+        qShuffle.setOnClickListener {
+            controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled }
+        }
+        plName.setOnClickListener {
+            store.get(drillPlaylistId)?.let { pl ->
+                if (pl.id != Store.FAV_ID) askPlaylistName(pl.name) { n -> store.rename(pl, n); refresh() }
+            }
+        }
+
         pulse = ObjectAnimator.ofPropertyValuesHolder(
             findViewById<View>(R.id.obLogo),
             PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.18f),
@@ -429,6 +514,7 @@ class MainActivity : AppCompatActivity() {
             v.setOnClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                 if (selectionMode) exitSelection()
+                slideDir = if (i >= tab) 1 else -1
                 tab = i
                 clearDrill()
                 refresh(animate = true)
@@ -444,6 +530,7 @@ class MainActivity : AppCompatActivity() {
 
         // playlist screen
         findViewById<View>(R.id.plBack).setOnClickListener {
+            slideDir = -1
             if (selectionMode) exitSelection()
             clearDrill()
             refresh(animate = true)
@@ -476,47 +563,24 @@ class MainActivity : AppCompatActivity() {
         // player UI
         miniBar.setOnClickListener { openOverlay() }
         setupMiniGestures()
+        setupOverlayDrag()
         ovFav.setOnClickListener { favCurrent() }
-        ovLyrics.setOnClickListener { onLyricsChip() }
-        findViewById<View>(R.id.ovClose).setOnClickListener { closeOverlay() }
+        ovLyricLine.setOnClickListener { onLyricsChip() }
+        ovMore.setOnClickListener { showPlayerMenu() }
+        ovQueue.setOnClickListener { openQueue() }
+        miniShuffle.setOnClickListener {
+            controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled }
+        }
+        ovClose.setOnClickListener { closeOverlay() }
         val togglePlay = View.OnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             controller?.let { c -> if (c.isPlaying) c.pause() else c.play() }
         }
         miniPlay.setOnClickListener(togglePlay)
         ovPlay.setOnClickListener(togglePlay)
-        findViewById<View>(R.id.ovNext).setOnClickListener { controller?.seekToNextMediaItem() }
-        findViewById<View>(R.id.ovPrev).setOnClickListener { controller?.seekToPreviousMediaItem() }
-        ovShuffle.setOnClickListener {
-            controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled }
-        }
-        ovRepeat.setOnClickListener {
-            controller?.let {
-                it.repeatMode = when (it.repeatMode) {
-                    Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-                    Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-                    else -> Player.REPEAT_MODE_OFF
-                }
-            }
-        }
-        ovSpeed.setOnClickListener {
-            speedIdx = (speedIdx + 1) % speeds.size
-            controller?.setPlaybackSpeed(speeds[speedIdx])
-            ovSpeed.text = getString(R.string.speed_fmt, speeds[speedIdx].toString())
-        }
-        ovSleep.setOnClickListener {
-            sleepIdx = (sleepIdx + 1) % sleepOptions.size
-            ui.removeCallbacks(sleepRunnable)
-            val minutes = sleepOptions[sleepIdx]
-            if (minutes > 0) {
-                ui.postDelayed(sleepRunnable, minutes * 60_000L)
-                ovSleep.text = getString(R.string.sleep_fmt, minutes)
-            } else {
-                ovSleep.setText(R.string.sleep_off)
-            }
-        }
-        ovMix.setOnClickListener { showMixSheet() }
-        findViewById<View>(R.id.ovEq).setOnClickListener { showEqSheet() }
+        ovNext.setOnClickListener { controller?.seekToNextMediaItem() }
+        ovPrev.setOnClickListener { controller?.seekToPreviousMediaItem() }
+        ovEq.setOnClickListener { showEqSheet() }
         ovSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
                 if (fromUser) ovPos.text = RowAdapter.format(p.toLong())
@@ -591,7 +655,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        spin.cancel()
         pulse.cancel()
         ui.removeCallbacks(sleepRunnable)
         ui.removeCallbacks(undoHide)
@@ -700,6 +763,7 @@ class MainActivity : AppCompatActivity() {
                 applyVisibility()
                 refresh(animate = true)
                 tryResume()
+                reindexLyrics()
                 // analyse songs that are in playlists in the background (works offline)
                 val inPlaylists = store.playlists.flatMap { it.trackIds }.toSet()
                 MixAnalyzer.enqueue(list.filter { it.id in inPlaylists })
@@ -767,7 +831,7 @@ class MainActivity : AppCompatActivity() {
     ): TextView {
         val tv = TextView(this)
         tv.text = (if (checked == true) "✓  " else if (checked == false) "○  " else "") + label
-        tv.setTextColor(if (checked == true) 0xFFFF3D8B.toInt() else themeColor(R.attr.cTextHi))
+        tv.setTextColor(if (checked == true) 0xFF3AA0FF.toInt() else themeColor(R.attr.cTextHi))
         tv.textSize = 16f
         tv.setPadding(dp(4), dp(14), dp(4), dp(14))
         val out = TypedValue()
@@ -896,7 +960,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateMixChip() {
         updateMarks()
-        ovMix.text = when {
+        mixLabel = when {
             MixState.autoMix -> getString(R.string.mix_chip_am)
             MixState.crossfadeSec > 0 -> getString(R.string.mix_chip_cf_fmt, MixState.crossfadeSec)
             else -> getString(R.string.mix_chip_off)
@@ -1046,6 +1110,7 @@ class MainActivity : AppCompatActivity() {
         sub = "${t.artist} • ${RowAdapter.format(t.durationMs)}",
         artTrack = t,
         trackId = t.id,
+        badge = Lyrics.has(t),
         onClick = {
             if (selectionMode) toggle(t.id) else playFromList(playable.indexOfFirst { it.id == t.id })
         },
@@ -1056,6 +1121,7 @@ class MainActivity : AppCompatActivity() {
         drillTitle = title
         drillPlaylistId = playlistId
         drillSource = source
+        slideDir = 1
         refresh(animate = true)
     }
 
@@ -1105,6 +1171,7 @@ class MainActivity : AppCompatActivity() {
         val inPlaylist = src != null && drillPlaylistId != null
         val wantMode = when {
             inPlaylist -> 2
+            src == null && tab == 4 -> 3
             src == null && tab != 0 -> 1
             else -> 0
         }
@@ -1125,7 +1192,7 @@ class MainActivity : AppCompatActivity() {
             plScreen = inPlaylist
             swapHeaders()
         }
-        sortBtn.visibility = if (wantMode == 1) View.GONE else View.VISIBLE
+        sortBtn.visibility = if (wantMode == 1 || wantMode == 3) View.GONE else View.VISIBLE
 
         if (src != null) {
             val raw = src()
@@ -1135,7 +1202,7 @@ class MainActivity : AppCompatActivity() {
             list.forEach { rows.add(trackRow(it)) }
             if (inPlaylist) {
                 val pl = store.get(drillPlaylistId)
-                plName.text = pl?.name ?: ""
+                plName.text = (pl?.name ?: "") + (if (pl != null && pl.id != Store.FAV_ID) "  ✎" else "")
                 plMeta.text = getString(R.string.pl_meta_fmt, list.size, formatTotal(list.sumOf { it.durationMs }))
                 ArtLoader.load(this, list.firstOrNull(), plArt, 256)
             } else {
@@ -1157,6 +1224,7 @@ class MainActivity : AppCompatActivity() {
                     sub = "",
                     artTrack = null,
                     trackId = null,
+                    isNew = true,
                     onClick = { askPlaylistName(null) { name -> store.create(name); refresh(animate = true) } }
                 )
             )
@@ -1166,7 +1234,9 @@ class MainActivity : AppCompatActivity() {
                 rows.add(
                     Row(
                         title = pl.name,
-                        sub = getString(R.string.songs_fmt, pl.trackIds.size),
+                        sub = pl.trackIds.mapNotNull { byId[it] }.filter { visible(it) }.take(2)
+                            .joinToString("\n") { "♫  " + it.title },
+                        count = pl.trackIds.size.toString(),
                         artTrack = first,
                         trackId = null,
                         onClick = {
@@ -1226,7 +1296,7 @@ class MainActivity : AppCompatActivity() {
         updatePlMix(enqueue = true)
         if (animate) {
             listView.alpha = 0f
-            listView.translationX = dp(12).toFloat()
+            listView.translationX = dp(30).toFloat() * slideDir
             listView.animate().alpha(1f).translationX(0f).setDuration(Motion.IN).setInterpolator(Motion.calm).start()
             listView.scheduleLayoutAnimation()
         }
@@ -1234,7 +1304,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateBack() {
-        backCallback.isEnabled = sheet.isOpen || selectionMode || overlayOpen || searchOpen || drillSource != null
+        backCallback.isEnabled = sheet.isOpen || queueOpen || selectionMode || overlayOpen || searchOpen || drillSource != null
     }
 
     private fun onReorderFinished() {
@@ -1329,8 +1399,9 @@ class MainActivity : AppCompatActivity() {
 
     // ---------------- playlists ----------------
 
-    private fun showAddToPlaylist() {
-        val ids = selected.toList()
+    private fun showAddToPlaylist() = showAddToPlaylistFor(selected.toList())
+
+    private fun showAddToPlaylistFor(ids: List<Long>) {
         if (ids.isEmpty()) return
         val lists = store.playlists.toList()
         sheet.show(getString(R.string.act_add_title)) { body ->
@@ -1546,16 +1617,54 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyOverlayBackground(color: Int) {
         overlayColor = color
-        overlay.background =
-            GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(color, baseColor))
+        overlay.background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(color, ColorUtils.blendARGB(color, Color.BLACK, 0.35f))
+        )
+        queuePanel.background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(color, ColorUtils.blendARGB(color, Color.BLACK, 0.35f))
+        )
+        miniBar.background = GradientDrawable().apply {
+            setColor(ColorUtils.blendARGB(color, Color.BLACK, 0.12f))
+            cornerRadius = dp(22).toFloat()
+        }
     }
 
-    private fun animateOverlayColor(target: Int) {
-        ValueAnimator.ofObject(ArgbEvaluator(), overlayColor, target).apply {
-            duration = 1000
-            addUpdateListener { applyOverlayBackground(it.animatedValue as Int) }
+    private fun applyFg(fg: Int) {
+        overlayFg = fg
+        val tint = ColorStateList.valueOf(fg)
+        ovTitle.setTextColor(fg)
+        ovLyricLine.setTextColor(fg)
+        for (v in listOf(ovPrev, ovPlay, ovNext, ovEq, ovQueue, ovClose)) v.imageTintList = tint
+        ovMore.imageTintList = ColorStateList.valueOf(Color.WHITE)
+        ovSeek.progressTintList = tint
+        ovSeek.thumbTintList = tint
+        ovSeek.progressBackgroundTintList = ColorStateList.valueOf(ColorUtils.setAlphaComponent(fg, 70))
+    }
+
+    private fun animateTones(bg: Int, fg: Int) {
+        val b0 = overlayColor
+        val f0 = overlayFg
+        ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 900
+            addUpdateListener {
+                val t = it.animatedValue as Float
+                applyOverlayBackground(ColorUtils.blendARGB(b0, bg, t))
+                applyFg(ColorUtils.blendARGB(f0, fg, t))
+            }
             start()
         }
+    }
+
+    /** Dark background and light text, both taken from the colour of the cover. */
+    private fun tonesFrom(p: Palette?): Pair<Int, Int> {
+        val base = p?.getDominantColor(defaultColor) ?: defaultColor
+        val hsl = FloatArray(3)
+        ColorUtils.colorToHSL(base, hsl)
+        val bg = ColorUtils.HSLToColor(floatArrayOf(hsl[0], hsl[1].coerceIn(0f, 0.5f), 0.21f))
+        val fg = ColorUtils.HSLToColor(floatArrayOf(hsl[0], (hsl[1] * 1.1f).coerceIn(0f, 0.8f), 0.82f))
+        return Pair(bg, fg)
     }
 
     private fun refreshNowPlaying() {
@@ -1580,39 +1689,35 @@ class MainActivity : AppCompatActivity() {
                 ArtLoader.bitmap(this, track, 256) { bmp ->
                     if (bmp != null) {
                         Palette.from(bmp).generate { p ->
-                            val picked = p?.getDarkVibrantColor(p.getDarkMutedColor(defaultColor)) ?: defaultColor
-                            animateOverlayColor(picked)
-                            tintFrom(picked)
+                            val tones = tonesFrom(p)
+                            animateTones(tones.first, tones.second)
+                            tintFrom(tones.first)
                         }
                     } else {
-                        animateOverlayColor(defaultColor)
+                        animateTones(defaultColor, defaultFg)
                         tintFrom(null)
                     }
                 }
             } else {
-                animateOverlayColor(defaultColor)
+                animateTones(defaultColor, defaultFg)
                 tintFrom(null)
             }
             onTrackChanged(track)
         }
         updateFavHeart(track)
 
-        val symbol = if (playing) "⏸" else "▶"
-        miniPlay.text = symbol
-        ovPlay.text = symbol
+        miniPlay.text = if (playing) "⏸" else "▶"
+        ovPlay.setImageResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play)
         miniEq.active = playing
         ovViz.active = playing
         adapter.setPlaying(track?.id, playing)
 
-        if (playing) {
-            if (!spin.isStarted) spin.start() else if (spin.isPaused) spin.resume()
-        } else if (spin.isRunning) {
-            spin.pause()
+        miniShuffle.alpha = if (c.shuffleModeEnabled) 1f else 0.45f
+        if (queueOpen) {
+            if (qAdapter.itemCount != c.mediaItemCount) buildQueueRows()
+            qAdapter.setPlaying(track?.id, playing)
+            updateQueuePills()
         }
-
-        ovShuffle.alpha = if (c.shuffleModeEnabled) 1f else 0.4f
-        ovRepeat.text = if (c.repeatMode == Player.REPEAT_MODE_ONE) "🔂" else "🔁"
-        ovRepeat.alpha = if (c.repeatMode == Player.REPEAT_MODE_OFF) 0.4f else 1f
     }
 
     // ================= v1.6 =================
@@ -1684,7 +1789,7 @@ class MainActivity : AppCompatActivity() {
     private fun updateFavHeart(t: Track?) {
         val fav = t != null && store.isFav(t.id)
         ovFav.text = if (fav) "♥" else "♡"
-        ovFav.setTextColor(if (fav) 0xFFFF3D8B.toInt() else Color.WHITE)
+        ovFav.setTextColor(if (fav) 0xFF3AA0FF.toInt() else Color.WHITE)
     }
 
     // ---- per-song transition override ----
@@ -1743,26 +1848,97 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupMiniGestures() {
-        val gd = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
-                val c = controller ?: return false
-                if (abs(vx) > abs(vy) && abs(vx) > 900f) {
-                    if (vx < 0) c.seekToNextMediaItem() else c.seekToPreviousMediaItem()
-                    nudgeMini(if (vx < 0) -1 else 1)
-                    return true
+        val slop = ViewConfiguration.get(this).scaledTouchSlop * 1.5f
+        var downX = 0f
+        var downY = 0f
+        var mode = 0                       // 0 undecided, 1 sideways, 2 down
+        var vt: VelocityTracker? = null
+        fun reset() {
+            miniBar.animate().cancel()
+            miniBar.translationX = 0f
+            miniBar.translationY = 0f
+            miniBar.alpha = 1f
+        }
+        miniBar.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = e.rawX
+                    downY = e.rawY
+                    mode = 0
+                    vt?.recycle()
+                    vt = VelocityTracker.obtain().also { it.addMovement(e) }
+                    miniBar.animate().cancel()
+                    false
                 }
-                if (vy > 900f && abs(vy) > abs(vx)) {
-                    c.pause()
-                    c.clearMediaItems()
-                    getSharedPreferences("auralis_state", MODE_PRIVATE).edit().clear().apply()
-                    return true
+                MotionEvent.ACTION_MOVE -> {
+                    vt?.addMovement(e)
+                    val dx = e.rawX - downX
+                    val dy = e.rawY - downY
+                    if (mode == 0 && (abs(dx) > slop || dy > slop)) {
+                        mode = if (abs(dx) > abs(dy)) 1 else if (dy > 0) 2 else 0
+                        if (mode != 0) {
+                            v.parent.requestDisallowInterceptTouchEvent(true)
+                            v.isPressed = false
+                        }
+                    }
+                    when (mode) {
+                        1 -> {
+                            miniBar.translationX = dx * 0.85f
+                            miniBar.alpha = 1f - (abs(dx) / (v.width * 1.4f)).coerceAtMost(0.6f)
+                            true
+                        }
+                        2 -> {
+                            miniBar.translationY = dy.coerceAtLeast(0f) * 0.85f
+                            miniBar.alpha = 1f - (dy / (dp(200).toFloat())).coerceIn(0f, 0.7f)
+                            true
+                        }
+                        else -> false
+                    }
                 }
-                return false
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val t = vt
+                    t?.addMovement(e)
+                    t?.computeCurrentVelocity(1000)
+                    val vx = t?.xVelocity ?: 0f
+                    val vy = t?.yVelocity ?: 0f
+                    t?.recycle()
+                    vt = null
+                    val dx = e.rawX - downX
+                    val dy = e.rawY - downY
+                    val c = controller
+                    val up = e.actionMasked == MotionEvent.ACTION_UP
+                    if (up && mode == 1 && c != null && (abs(dx) > dp(80) || abs(vx) > 900f)) {
+                        val dir = if (dx < 0) -1 else 1          // -1: left = next
+                        miniBar.animate().translationX(dir * v.width.toFloat()).alpha(0f).setDuration(170)
+                            .setInterpolator(Motion.soft).withEndAction {
+                                if (dir < 0) c.seekToNextMediaItem() else c.seekToPreviousMediaItem()
+                                miniBar.translationX = -dir * dp(70).toFloat()
+                                miniBar.animate().translationX(0f).alpha(1f).setDuration(Motion.IN)
+                                    .setInterpolator(Motion.calm).start()
+                            }.start()
+                        true
+                    } else if (up && mode == 2 && c != null && (dy > dp(70) || vy > 1100f)) {
+                        miniBar.animate().translationY(dp(140).toFloat()).alpha(0f).setDuration(200)
+                            .setInterpolator(Motion.soft).withEndAction {
+                                c.pause()
+                                c.clearMediaItems()
+                                getSharedPreferences("auralis_state", MODE_PRIVATE).edit().clear().apply()
+                                miniBar.translationY = dp(30).toFloat()
+                                miniBar.animate().translationY(0f).alpha(1f).setDuration(Motion.IN)
+                                    .setInterpolator(Motion.calm).start()
+                            }.start()
+                        true
+                    } else if (mode != 0) {
+                        miniBar.animate().translationX(0f).translationY(0f).alpha(1f).setDuration(280)
+                            .setInterpolator(Motion.calm).start()
+                        true
+                    } else {
+                        reset()
+                        false
+                    }
+                }
+                else -> false
             }
-        })
-        miniBar.setOnTouchListener { _, e ->
-            gd.onTouchEvent(e)
-            false
         }
         miniSeek.setOnTouchListener { v, e ->
             val c = controller
@@ -1791,6 +1967,130 @@ class MainActivity : AppCompatActivity() {
                 }
                 true
             }
+        }
+    }
+
+    private fun reindexLyrics() {
+        val tree = store.lyricsTree ?: return
+        Thread {
+            Lyrics.ensureIndex(applicationContext, tree)
+            runOnUiThread { refresh() }
+        }.start()
+    }
+
+    private fun setupOverlayDrag() {
+        val slop = ViewConfiguration.get(this).scaledTouchSlop * 1.5f
+        var downX = 0f
+        var downY = 0f
+        var mode = 0                         // 0 undecided, 1 pull down to close, 2 swipe the cover
+        var onArt = false
+        var vt: VelocityTracker? = null
+        overlay.setOnTouchListener { _, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = e.rawX
+                    downY = e.rawY
+                    mode = 0
+                    val r = Rect()
+                    onArt = ovArtBox.getGlobalVisibleRect(r) && r.contains(e.rawX.toInt(), e.rawY.toInt())
+                    vt?.recycle()
+                    vt = VelocityTracker.obtain().also { it.addMovement(e) }
+                    overlay.animate().cancel()
+                    ovArt.animate().cancel()
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    vt?.addMovement(e)
+                    val dx = e.rawX - downX
+                    val dy = e.rawY - downY
+                    if (mode == 0) {
+                        if (abs(dx) > slop && abs(dx) > abs(dy) && onArt && !lyricsOn) mode = 2
+                        else if (dy > slop && dy > abs(dx)) mode = 1
+                    }
+                    if (mode == 1) overlay.translationY = dy.coerceAtLeast(0f)
+                    if (mode == 2) {
+                        ovArt.translationX = dx
+                        ovArt.alpha = 1f - (abs(dx) / (ovArtBox.width * 1.2f)).coerceAtMost(0.6f)
+                    }
+                    true
+                }
+                else -> {
+                    val t = vt
+                    t?.addMovement(e)
+                    t?.computeCurrentVelocity(1000)
+                    val vx = t?.xVelocity ?: 0f
+                    val vy = t?.yVelocity ?: 0f
+                    t?.recycle()
+                    vt = null
+                    val dx = e.rawX - downX
+                    val dy = e.rawY - downY
+                    val c = controller
+                    val up = e.actionMasked == MotionEvent.ACTION_UP
+                    if (mode == 1) {
+                        if (up && (dy > dp(150) || vy > 1300f)) closeOverlay()
+                        else overlay.animate().translationY(0f).setDuration(300).setInterpolator(Motion.calm).start()
+                    } else if (mode == 2) {
+                        if (up && c != null && (abs(dx) > dp(90) || abs(vx) > 900f)) {
+                            val dir = if (dx < 0) -1 else 1
+                            ovArt.animate().translationX(dir * ovArtBox.width.toFloat()).alpha(0f).setDuration(160)
+                                .setInterpolator(Motion.soft).withEndAction {
+                                    if (dir < 0) c.seekToNextMediaItem() else c.seekToPreviousMediaItem()
+                                    ovArt.translationX = -dir * dp(90).toFloat()
+                                    ovArt.animate().translationX(0f).alpha(1f).setDuration(Motion.IN)
+                                        .setInterpolator(Motion.calm).start()
+                                }.start()
+                        } else {
+                            ovArt.animate().translationX(0f).alpha(1f).setDuration(280).setInterpolator(Motion.calm).start()
+                        }
+                    }
+                    mode = 0
+                    true
+                }
+            }
+        }
+    }
+
+    // ---- player menu (the three dots) and a simple queue list ----
+
+    private fun showPlayerMenu() = sheet.show(getString(R.string.menu_title), ::fillPlayerMenu)
+
+    private fun fillPlayerMenu(body: LinearLayout) {
+        val c = controller
+        sheetRow(body, "⚡  " + getString(R.string.speed_fmt, speeds[speedIdx].toString())) {
+            speedIdx = (speedIdx + 1) % speeds.size
+            controller?.setPlaybackSpeed(speeds[speedIdx])
+            sheet.refill(::fillPlayerMenu)
+        }
+        val minutes = sleepOptions[sleepIdx]
+        sheetRow(body, "⏲  " + if (minutes > 0) getString(R.string.sleep_fmt, minutes) else getString(R.string.sleep_off)) {
+            sleepIdx = (sleepIdx + 1) % sleepOptions.size
+            ui.removeCallbacks(sleepRunnable)
+            if (sleepOptions[sleepIdx] > 0) ui.postDelayed(sleepRunnable, sleepOptions[sleepIdx] * 60_000L)
+            sheet.refill(::fillPlayerMenu)
+        }
+        sheetRow(body, "🎚  " + mixLabel) { sheet.hide { showMixSheet() } }
+        sheetRow(body, getString(R.string.menu_shuffle), checked = c?.shuffleModeEnabled == true) {
+            controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled }
+            sheet.refill(::fillPlayerMenu)
+        }
+        val rep = when (c?.repeatMode) {
+            Player.REPEAT_MODE_ALL -> R.string.menu_repeat_all
+            Player.REPEAT_MODE_ONE -> R.string.menu_repeat_one
+            else -> R.string.menu_repeat_off
+        }
+        sheetRow(body, "🔁  " + getString(rep)) {
+            controller?.let {
+                it.repeatMode = when (it.repeatMode) {
+                    Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                    Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                    else -> Player.REPEAT_MODE_OFF
+                }
+            }
+            sheet.refill(::fillPlayerMenu)
+        }
+        sheetRow(body, "➕  " + getString(R.string.act_add_title)) {
+            val id = controller?.currentMediaItem?.mediaId?.toLongOrNull()
+            sheet.hide { if (id != null) showAddToPlaylistFor(listOf(id)) }
         }
     }
 
@@ -1870,7 +2170,8 @@ class MainActivity : AppCompatActivity() {
         lyricIdx = -2
         lyricViews.clear()
         ovLyricsBody.removeAllViews()
-        if (lyricsOn) loadLyrics()
+        ovLyricLine.setText(R.string.ov_lyrics_label)
+        if (store.lyricsTree != null) loadLyrics()
         updateMarks()
     }
 
@@ -1891,7 +2192,6 @@ class MainActivity : AppCompatActivity() {
         lyricsOn = on
         ovLyricsScroll.visibility = if (on) View.VISIBLE else View.GONE
         ovArt.visibility = if (on) View.INVISIBLE else View.VISIBLE
-        ovLyrics.alpha = if (on) 1f else 0.7f
         if (on) loadLyrics()
     }
 
@@ -1958,17 +2258,29 @@ class MainActivity : AppCompatActivity() {
         val cur = lyricViews.getOrNull(idx) ?: run { lyricIdx = idx; return }
         cur.animate().alpha(1f).setDuration(Motion.FADE).start()
         lyricIdx = idx
+        ovLyricLine.text = d.lines.getOrNull(idx)?.text?.takeIf { it.isNotBlank() } ?: getString(R.string.ov_lyrics_label)
         val target = (cur.top + cur.height / 2 - ovLyricsScroll.height / 2).coerceAtLeast(0)
         ovLyricsScroll.smoothScrollTo(0, target)
     }
 
     // ---- in-app equalizer ----
 
+    private val eqTiles = listOf(
+        Triple("custom", "🎛", R.string.eq_p_custom), Triple("bass", "🔊", R.string.eq_p_bass),
+        Triple("vocal", "🎤", R.string.eq_p_vocal), Triple("treble", "🔔", R.string.eq_p_treble),
+        Triple("normal", "🙂", R.string.eq_p_normal), Triple("pop", "🎶", R.string.eq_p_pop),
+        Triple("electronic", "⚡", R.string.eq_p_electronic), Triple("metal", "🤘", R.string.eq_p_metal),
+        Triple("rnb", "🎩", R.string.eq_p_rnb), Triple("folk", "🪕", R.string.eq_p_folk),
+        Triple("dance", "🕺", R.string.eq_p_dance), Triple("jazz", "🎷", R.string.eq_p_jazz),
+        Triple("classical", "🎻", R.string.eq_p_classical), Triple("latin", "💃", R.string.eq_p_latin)
+    )
+
     private fun showEqSheet() = sheet.show(getString(R.string.eq_title), ::fillEq)
 
-    private fun applyEq(values: FloatArray) {
+    private fun applyEq(values: FloatArray, preset: String) {
         Fx.setAll(values)
         store.eqGains = Fx.gains.copyOf()
+        store.eqPreset = preset
         if (!store.eqOn) {
             store.eqOn = true
             Fx.setOn(true)
@@ -1976,55 +2288,121 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun fillEq(body: LinearLayout) {
-        sheetRow(body, getString(R.string.eq_on), checked = store.eqOn) {
-            store.eqOn = !store.eqOn
-            Fx.setOn(store.eqOn)
-            sheet.refill(::fillEq)
+        val head = LinearLayout(this)
+        head.orientation = LinearLayout.HORIZONTAL
+        head.gravity = android.view.Gravity.CENTER_VERTICAL
+        val label = TextView(this)
+        label.text = getString(R.string.eq_on)
+        label.textSize = 15f
+        label.setTextColor(themeColor(R.attr.cTextSoft))
+        head.addView(label, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val sw = androidx.appcompat.widget.SwitchCompat(this)
+        sw.isChecked = store.eqOn
+        sw.setOnCheckedChangeListener { _, on ->
+            store.eqOn = on
+            Fx.setOn(on)
         }
-        val names = arrayOf("60 Hz", "230 Hz", "910 Hz", "3.6 kHz", "12 kHz")
-        val g = store.eqGains
-        for (i in 0 until 5) {
+        head.addView(sw)
+        body.addView(head, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val bands = EqBandsView(this)
+        bands.gains = store.eqGains
+        bands.onChange = { _, _ ->
+            applyEq(bands.gains.copyOf(), "custom")
+            if (!sw.isChecked) sw.isChecked = true
+        }
+        bands.onDone = { sheet.refill(::fillEq) }
+        body.addView(bands, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(230)))
+
+        val current = store.eqPreset
+        for (pair in eqTiles.chunked(2)) {
             val row = LinearLayout(this)
             row.orientation = LinearLayout.HORIZONTAL
-            row.gravity = android.view.Gravity.CENTER_VERTICAL
-            val label = TextView(this)
-            label.text = names[i]
-            label.textSize = 13f
-            label.setTextColor(themeColor(R.attr.cTextSoft))
-            row.addView(label, LinearLayout.LayoutParams(dp(62), ViewGroup.LayoutParams.WRAP_CONTENT))
-            val bar = SeekBar(this)
-            bar.max = 24
-            bar.progress = (g[i] + 12f).toInt().coerceIn(0, 24)
-            row.addView(bar, LinearLayout.LayoutParams(0, dp(44), 1f))
-            val value = TextView(this)
-            value.textSize = 13f
-            value.gravity = android.view.Gravity.END
-            value.setTextColor(themeColor(R.attr.cTextHi))
-            value.text = "%+d dB".format(bar.progress - 12)
-            row.addView(value, LinearLayout.LayoutParams(dp(58), ViewGroup.LayoutParams.WRAP_CONTENT))
-            bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
-                    value.text = "%+d dB".format(p - 12)
-                    if (fromUser) {
-                        val v = Fx.gains.copyOf()
-                        v[i] = (p - 12).toFloat()
-                        applyEq(v)
-                    }
+            for ((id, icon, name) in pair) {
+                val on = id == current
+                val tv = TextView(this)
+                val text = icon + "\n" + getString(name)
+                val sp = SpannableString(text)
+                sp.setSpan(RelativeSizeSpan(1.5f), 0, icon.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                tv.text = sp
+                tv.textSize = 13f
+                tv.gravity = android.view.Gravity.BOTTOM or android.view.Gravity.START
+                tv.setPadding(dp(14), dp(10), dp(10), dp(12))
+                tv.minHeight = dp(88)
+                tv.setBackgroundResource(if (on) R.drawable.bg_tile_sel else R.drawable.bg_tile)
+                tv.setTextColor(if (on) 0xFF151517.toInt() else themeColor(R.attr.cTextSoft))
+                tv.setOnClickListener {
+                    val values = if (id == "custom") store.eqGains else Fx.presets.first { it.first == id }.second.copyOf()
+                    applyEq(values, id)
+                    sheet.refill(::fillEq)
                 }
-                override fun onStartTrackingTouch(sb: SeekBar?) {}
-                override fun onStopTrackingTouch(sb: SeekBar?) {}
-            })
+                val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                lp.setMargins(dp(5), dp(5), dp(5), dp(5))
+                row.addView(tv, lp)
+            }
             body.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
-        Fx.presets.forEach { (name, values) ->
-            sheetRow(body, name) {
-                applyEq(values.copyOf())
-                sheet.refill(::fillEq)
-            }
+    }
+
+    // ---- queue screen ----
+
+    private fun buildQueueRows() {
+        val c = controller ?: return
+        val rows = ArrayList<Row>()
+        for (i in 0 until c.mediaItemCount) {
+            val item = c.getMediaItemAt(i)
+            val id = item.mediaId.toLongOrNull()
+            val t = id?.let { byId[it] }
+            rows.add(
+                Row(
+                    title = item.mediaMetadata.title?.toString() ?: t?.title ?: "",
+                    sub = item.mediaMetadata.artist?.toString() ?: "",
+                    artTrack = t,
+                    trackId = id,
+                    badge = t != null && Lyrics.has(t),
+                    onClick = {
+                        c.seekToDefaultPosition(i)
+                        c.play()
+                    }
+                )
+            )
         }
-        sheetRow(body, "↺  " + getString(R.string.eq_reset)) {
-            applyEq(FloatArray(5))
-            sheet.refill(::fillEq)
+        qAdapter.submit(rows)
+        qCount.text = getString(R.string.songs_fmt, rows.size)
+        qAdapter.setPlaying(c.currentMediaItem?.mediaId?.toLongOrNull(), c.isPlaying)
+    }
+
+    private fun updateQueuePills() {
+        val c = controller ?: return
+        fun pill(v: TextView, on: Boolean) {
+            v.setBackgroundResource(if (on) R.drawable.bg_tile_sel else R.drawable.bg_tile)
+            v.setTextColor(if (on) 0xFF151517.toInt() else 0xFFEDEDED.toInt())
         }
+        pill(qRepeatAll, c.repeatMode == Player.REPEAT_MODE_ALL)
+        pill(qRepeatOne, c.repeatMode == Player.REPEAT_MODE_ONE)
+        pill(qShuffle, c.shuffleModeEnabled)
+    }
+
+    private fun openQueue() {
+        val c = controller ?: return
+        if (c.mediaItemCount == 0 || queueOpen) return
+        buildQueueRows()
+        updateQueuePills()
+        queueOpen = true
+        queuePanel.visibility = View.VISIBLE
+        queuePanel.translationY = resources.displayMetrics.heightPixels.toFloat()
+        queuePanel.animate().translationY(0f).setDuration(Motion.IN + 60).setInterpolator(Motion.calm).start()
+        (queueList.layoutManager as LinearLayoutManager)
+            .scrollToPositionWithOffset(c.currentMediaItemIndex.coerceAtLeast(0), dp(8))
+        updateBack()
+    }
+
+    private fun closeQueue() {
+        if (!queueOpen) return
+        queueOpen = false
+        queuePanel.animate().translationY(resources.displayMetrics.heightPixels.toFloat())
+            .setDuration(Motion.OUT + 60).setInterpolator(Motion.soft)
+            .withEndAction { if (!queueOpen) queuePanel.visibility = View.GONE }.start()
+        updateBack()
     }
 }

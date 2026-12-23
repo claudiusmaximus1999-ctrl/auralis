@@ -155,4 +155,27 @@
     <string name="tr_long">Long blend</string>
     <string name="tr_set">Transition saved</string>
     <string name="sel_pick_one">Pick one song first</string>
+    <string name="badge_lyrics">LYRICS</string>
+    <string name="ov_lyrics_label">Lyrics</string>
+    <string name="menu_title">More</string>
+    <string name="menu_shuffle">Shuffle</string>
+    <string name="menu_repeat_off">Repeat: off</string>
+    <string name="menu_repeat_all">Repeat: all</string>
+    <string name="menu_repeat_one">Repeat: this song</string>
+    <string name="q_full_title">Queue</string>
+    <string name="eq_title2">Equalizer</string>
+    <string name="eq_p_custom">Custom</string>
+    <string name="eq_p_bass">Bass booster</string>
+    <string name="eq_p_vocal">Vocal booster</string>
+    <string name="eq_p_treble">Treble booster</string>
+    <string name="eq_p_normal">Normal</string>
+    <string name="eq_p_pop">Pop</string>
+    <string name="eq_p_electronic">Electronic</string>
+    <string name="eq_p_metal">Heavy metal</string>
+    <string name="eq_p_rnb">R&amp;B</string>
+    <string name="eq_p_folk">Folk</string>
+    <string name="eq_p_dance">Dance</string>
+    <string name="eq_p_jazz">Jazz</string>
+    <string name="eq_p_classical">Classical</string>
+    <string name="eq_p_latin">Latin</string>
 </resources>
