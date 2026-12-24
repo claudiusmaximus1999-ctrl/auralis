@@ -34,26 +34,24 @@
                     android:textSize="24sp"
                     android:textStyle="bold" />
 
-                <TextView
+                <ImageView
                     android:id="@+id/searchBtn"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:padding="14dp"
-                    android:text="🔎"
-                    android:textColor="?attr/cTextSoft"
-                    android:textSize="20sp" />
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:padding="13dp"
+                    android:src="@drawable/ic_search"
+                    android:tint="?attr/cTextHi" />
 
-                <TextView
+                <ImageView
                     android:id="@+id/settingsBtn"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:paddingTop="14dp"
-                    android:paddingBottom="14dp"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="18dp"
-                    android:text="⚙"
-                    android:textColor="?attr/cTextSoft"
-                    android:textSize="22sp" />
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:padding="13dp"
+                    android:src="@drawable/ic_settings"
+                    android:tint="?attr/cTextHi"
+                    android:layout_marginEnd="8dp" />
             </LinearLayout>
 
             <LinearLayout
@@ -80,14 +78,14 @@
                     android:textColorHint="?attr/cHint"
                     android:textSize="15sp" />
 
-                <TextView
+                <ImageView
                     android:id="@+id/searchClose"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:padding="14dp"
-                    android:text="✕"
-                    android:textColor="?attr/cTextSoft"
-                    android:textSize="18sp" />
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:padding="13dp"
+                    android:src="@drawable/ic_close"
+                    android:tint="?attr/cTextHi" />
             </LinearLayout>
 
             <HorizontalScrollView
@@ -134,7 +132,10 @@
                 <TextView
                     android:id="@+id/sortBtn"
                     style="@style/ChipText"
-                    android:text="⇅ A → Z" />
+                    android:drawablePadding="6dp"
+                    android:drawableStart="@drawable/ic_sort16"
+                    android:drawableTint="?attr/cTextSoft"
+                    android:text="A → Z" />
             </LinearLayout>
         </LinearLayout>
 
@@ -155,31 +156,28 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <TextView
+                <ImageView
                     android:id="@+id/plBack"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:paddingStart="12dp"
-                    android:paddingTop="8dp"
-                    android:paddingEnd="20dp"
-                    android:paddingBottom="8dp"
-                    android:text="‹"
-                    android:textColor="?attr/cTextHi"
-                    android:textSize="34sp" />
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:padding="12dp"
+                    android:src="@drawable/ic_back"
+                    android:tint="?attr/cTextHi" />
 
                 <View
                     android:layout_width="0dp"
                     android:layout_height="1dp"
                     android:layout_weight="1" />
 
-                <TextView
+                <ImageView
                     android:id="@+id/plMore"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:padding="14dp"
-                    android:text="⋯"
-                    android:textColor="?attr/cTextHi"
-                    android:textSize="26sp" />
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:padding="12dp"
+                    android:src="@drawable/ic_more"
+                    android:tint="?attr/cTextHi" />
             </LinearLayout>
 
             <LinearLayout
@@ -367,15 +365,14 @@
                     android:padding="9dp"
                     android:src="@drawable/ic_shuffle" />
 
-                <TextView
+                <ImageView
                     android:id="@+id/miniPlay"
                     android:layout_width="46dp"
                     android:layout_height="46dp"
-                    android:background="@drawable/bg_circle_btn"
-                    android:gravity="center"
-                    android:text="▶"
-                    android:textColor="#FFFFFF"
-                    android:textSize="20sp" />
+                    android:background="@drawable/bg_ring"
+                    android:padding="13dp"
+                    android:src="@drawable/ic_play"
+                    android:tint="#FFFFFF" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>
@@ -392,16 +389,14 @@
         android:orientation="horizontal"
         android:visibility="gone">
 
-        <TextView
-            android:id="@+id/selClose"
-            android:layout_width="wrap_content"
-            android:layout_height="match_parent"
-            android:gravity="center"
-            android:paddingStart="20dp"
-            android:paddingEnd="20dp"
-            android:text="✕"
-            android:textColor="?attr/cTextHi"
-            android:textSize="26sp" />
+        <ImageView
+                    android:id="@+id/selClose"
+                    android:layout_width="56dp"
+                    android:layout_height="56dp"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:padding="17dp"
+                    android:src="@drawable/ic_close"
+                    android:tint="?attr/cTextHi" />
 
         <TextView
             android:id="@+id/selCount"
@@ -443,18 +438,18 @@
             android:paddingTop="6dp"
             android:paddingBottom="10dp">
 
-            <TextView android:id="@+id/actAdd" style="@style/ActionCell" android:text="@string/act_add" />
-            <TextView android:id="@+id/actQueue" style="@style/ActionCell" android:text="@string/act_queue" />
-            <TextView android:id="@+id/actFav" style="@style/ActionCell" android:text="@string/act_fav" />
-            <TextView android:id="@+id/actShare" style="@style/ActionCell" android:text="@string/act_share" />
+            <TextView android:id="@+id/actAdd" android:drawableTop="@drawable/ic_playlist_add" android:drawableTint="?attr/cTextHi" android:drawablePadding="4dp" style="@style/ActionCell" android:text="@string/act_add" />
+            <TextView android:id="@+id/actQueue" android:drawableTop="@drawable/ic_queue" android:drawableTint="?attr/cTextHi" android:drawablePadding="4dp" style="@style/ActionCell" android:text="@string/act_queue" />
+            <TextView android:id="@+id/actFav" android:drawableTop="@drawable/ic_heart_outline" android:drawableTint="?attr/cTextHi" android:drawablePadding="4dp" style="@style/ActionCell" android:text="@string/act_fav" />
+            <TextView android:id="@+id/actShare" android:drawableTop="@drawable/ic_share" android:drawableTint="?attr/cTextHi" android:drawablePadding="4dp" style="@style/ActionCell" android:text="@string/act_share" />
             <TextView
-                android:id="@+id/actTrans"
+                android:id="@+id/actTrans" android:drawableTop="@drawable/ic_settings" android:drawableTint="?attr/cTextHi" android:drawablePadding="4dp"
                 style="@style/ActionCell"
                 android:text="@string/act_trans"
                 android:visibility="gone" />
-            <TextView android:id="@+id/actDelete" style="@style/ActionCell" android:text="@string/act_delete" />
+            <TextView android:id="@+id/actDelete" android:drawableTop="@drawable/ic_delete" android:drawableTint="?attr/cTextHi" android:drawablePadding="4dp" style="@style/ActionCell" android:text="@string/act_delete" />
             <TextView
-                android:id="@+id/actRemove"
+                android:id="@+id/actRemove" android:drawableTop="@drawable/ic_minus" android:drawableTint="?attr/cTextHi" android:drawablePadding="4dp"
                 style="@style/ActionCell"
                 android:text="@string/act_remove"
                 android:visibility="gone" />
@@ -487,94 +482,20 @@
             android:src="@drawable/ic_chevron_down" />
 
         <FrameLayout
-            android:id="@+id/ovArtBox"
+            android:id="@+id/ovPageHost"
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_marginTop="4dp"
             android:layout_weight="1">
 
-            <com.auralis.player.SquareImageView
-                android:id="@+id/ovArt"
-                android:layout_width="240dp"
-                android:layout_height="wrap_content"
-                android:layout_gravity="top|center_horizontal"
-                android:background="@drawable/bg_art"
-                android:clipToOutline="true"
-                android:elevation="10dp"
-                android:scaleType="centerCrop" />
+            <include
+                android:id="@+id/ovPage"
+                layout="@layout/ov_page" />
 
-            <ScrollView
-                android:id="@+id/ovLyricsScroll"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:fadingEdge="vertical"
-                android:overScrollMode="never"
-                android:requiresFadingEdge="vertical"
-                android:scrollbars="none"
-                android:visibility="gone">
-
-                <LinearLayout
-                    android:id="@+id/ovLyricsBody"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:paddingTop="40dp"
-                    android:paddingBottom="80dp" />
-            </ScrollView>
+            <include
+                android:id="@+id/ovGhost"
+                layout="@layout/ov_page"
+                android:visibility="invisible" />
         </FrameLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/ovTitle"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:fontFamily="sans-serif-medium"
-                    android:maxLines="2"
-                    android:textColor="#EDEDED"
-                    android:textSize="26sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/ovArtist"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:alpha="0.7"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:textColor="#FFFFFF"
-                    android:textSize="15sp" />
-            </LinearLayout>
-
-            <TextView
-                android:id="@+id/ovFav"
-                android:layout_width="46dp"
-                android:layout_height="46dp"
-                android:gravity="center"
-                android:text="♡"
-                android:textColor="#FFFFFF"
-                android:textSize="26sp" />
-
-            <ImageView
-                android:id="@+id/ovMore"
-                android:layout_width="40dp"
-                android:layout_height="46dp"
-                android:padding="8dp"
-                android:src="@drawable/ic_more" />
-        </LinearLayout>
 
         <com.auralis.player.VisualizerView
             android:id="@+id/ovViz"
@@ -758,41 +679,38 @@
             android:paddingEnd="16dp"
             android:paddingBottom="14dp">
 
-            <TextView
+            <ImageView
                 android:id="@+id/qRepeatAll"
                 android:layout_width="0dp"
                 android:layout_height="48dp"
                 android:layout_margin="5dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_tile"
-                android:gravity="center"
-                android:text="🔁"
-                android:textColor="#EDEDED"
-                android:textSize="20sp" />
+                android:padding="12dp"
+                android:src="@drawable/ic_repeat"
+                android:tint="#EDEDED" />
 
-            <TextView
+            <ImageView
                 android:id="@+id/qRepeatOne"
                 android:layout_width="0dp"
                 android:layout_height="48dp"
                 android:layout_margin="5dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_tile"
-                android:gravity="center"
-                android:text="🔂"
-                android:textColor="#EDEDED"
-                android:textSize="20sp" />
+                android:padding="12dp"
+                android:src="@drawable/ic_repeat_one"
+                android:tint="#EDEDED" />
 
-            <TextView
+            <ImageView
                 android:id="@+id/qShuffle"
                 android:layout_width="0dp"
                 android:layout_height="48dp"
                 android:layout_margin="5dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_tile"
-                android:gravity="center"
-                android:text="🔀"
-                android:textColor="#EDEDED"
-                android:textSize="20sp" />
+                android:padding="12dp"
+                android:src="@drawable/ic_shuffle"
+                android:tint="#EDEDED" />
         </LinearLayout>
     </LinearLayout>
 

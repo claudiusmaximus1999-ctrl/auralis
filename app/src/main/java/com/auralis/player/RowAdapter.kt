@@ -74,7 +74,7 @@ class RowAdapter : RecyclerView.Adapter<RowAdapter.VH>() {
         val check: TextView? = v.findViewById(R.id.rowCheck)
         val badge: TextView? = v.findViewById(R.id.rowBadge)
         val count: TextView? = v.findViewById(R.id.rowCount)
-        val handle: TextView? = v.findViewById(R.id.rowHandle)
+        val handle: View? = v.findViewById(R.id.rowHandle)
     }
 
     override fun getItemViewType(position: Int) =

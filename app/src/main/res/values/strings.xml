@@ -4,8 +4,8 @@
     <string name="greet_morning">Good morning ☀️</string>
     <string name="greet_afternoon">Good afternoon 🎧</string>
     <string name="greet_evening">Good evening 🌆</string>
-    <string name="shuffle_all">🔀  Shuffle all</string>
-    <string name="search_hint">🔎  Search songs, artists, albums</string>
+    <string name="shuffle_all">Shuffle all</string>
+    <string name="search_hint">Search songs, artists, albums</string>
     <string name="tab_songs">Songs</string>
     <string name="tab_albums">Albums</string>
     <string name="tab_artists">Artists</string>
@@ -20,7 +20,7 @@
     <string name="playlists_fmt">%d playlists</string>
     <string name="scanning">Scanning your music…</string>
     <string name="no_audio">No audio files found</string>
-    <string name="back_prefix">‹ Back</string>
+    <string name="back_prefix">Back</string>
     <string name="nothing_playing">Nothing playing</string>
     <string name="tap_to_start">Tap a song to start</string>
     <string name="now_playing">NOW PLAYING</string>
@@ -49,15 +49,15 @@
     <string name="sort_short_longest">Longest</string>
 
     <string name="sel_count">%d selected</string>
-    <string name="sel_all">☑ All</string>
-    <string name="act_add">➕\nPlaylist</string>
-    <string name="act_share">↗\nShare</string>
-    <string name="act_delete">🗑\nDelete</string>
-    <string name="act_remove">➖\nRemove</string>
+    <string name="sel_all">All</string>
+    <string name="act_add">Playlist</string>
+    <string name="act_share">Share</string>
+    <string name="act_delete">Delete</string>
+    <string name="act_remove">Remove</string>
     <string name="act_add_title">Add to playlist</string>
 
     <string name="pl_new">New playlist</string>
-    <string name="pl_new_card">＋ New playlist</string>
+    <string name="pl_new_card">New playlist</string>
     <string name="pl_name_hint">Playlist name</string>
     <string name="pl_added_fmt">%1$d song(s) added to %2$s</string>
     <string name="pl_already">Already in %s</string>
@@ -87,9 +87,9 @@
     <string name="ob_denied_perm">Audio access is turned off. Open settings, tap Permissions, and allow Music and audio.</string>
     <string name="ob_open_settings">Open settings</string>
     <string name="speed_fmt_default">Speed 1.0×</string>
-    <string name="pl_play">▶  Play</string>
-    <string name="pl_shuffle">🔀  Shuffle</string>
-    <string name="pl_automix">✨  AutoMix</string>
+    <string name="pl_play">Play</string>
+    <string name="pl_shuffle">Shuffle</string>
+    <string name="pl_automix">AutoMix</string>
     <string name="pl_meta_fmt">%1$d songs · %2$s</string>
     <string name="dur_hm">%1$d h %2$02d min</string>
     <string name="dur_m">%d min</string>
@@ -99,7 +99,7 @@
     <string name="mix_sec_fmt">%d s</string>
     <string name="mix_chip_off">Mix: off</string>
     <string name="mix_chip_cf_fmt">Crossfade %d s</string>
-    <string name="mix_chip_am">AutoMix ✨</string>
+    <string name="mix_chip_am">AutoMix</string>
     <string name="mix_automix_title">AutoMix</string>
     <string name="mix_automix_desc">Songs blend on the bar with matched tempo, compatible keys and even volume. Silence and talking-only parts are skipped. Everything is analysed on your phone, so it works offline.</string>
     <string name="mix_smart_order">Smart order (AutoMix shuffle)</string>
@@ -114,15 +114,15 @@
     <string name="mix_preparing_fmt">Preparing AutoMix… %1$d%%</string>
     <string name="set_skip_silence">Skip silence in normal playback too</string>
     <string name="mix_start_now">Start now</string>
-    <string name="act_queue">⏭\nQueue</string>
-    <string name="act_fav">♡\nFavourite</string>
-    <string name="act_trans">⇄\nTransition</string>
+    <string name="act_queue">Queue</string>
+    <string name="act_fav">Favourite</string>
+    <string name="act_trans">Transition</string>
     <string name="q_title">Queue</string>
     <string name="q_next">Play next</string>
     <string name="q_add">Add to queue</string>
     <string name="q_added_next">Will play next</string>
     <string name="q_added">Added to queue</string>
-    <string name="fav_name">❤ Favourites</string>
+    <string name="fav_name">Favourites</string>
     <string name="fav_added">Added to favourites</string>
     <string name="fav_removed">Removed from favourites</string>
     <string name="undo">UNDO</string>
@@ -143,7 +143,7 @@
     <string name="eq_title">Equalizer</string>
     <string name="eq_on">Equalizer on</string>
     <string name="eq_reset">Reset</string>
-    <string name="ov_lyrics">♪ Lyrics</string>
+    <string name="ov_lyrics">Lyrics</string>
     <string name="lyr_none">No lyrics found for this song</string>
     <string name="lyr_loading">Looking for lyrics…</string>
     <string name="set_lyrics">Lyrics folder (.lrc files)</string>

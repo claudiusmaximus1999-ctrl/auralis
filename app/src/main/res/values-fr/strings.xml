@@ -4,8 +4,8 @@
     <string name="greet_morning">Bonjour ☀️</string>
     <string name="greet_afternoon">Bon après-midi 🎧</string>
     <string name="greet_evening">Bonsoir 🌆</string>
-    <string name="shuffle_all">🔀  Lecture aléatoire</string>
-    <string name="search_hint">🔎  Rechercher titres, artistes, albums</string>
+    <string name="shuffle_all">Lecture aléatoire</string>
+    <string name="search_hint">Rechercher titres, artistes, albums</string>
     <string name="tab_songs">Titres</string>
     <string name="tab_albums">Albums</string>
     <string name="tab_artists">Artistes</string>
@@ -20,7 +20,7 @@
     <string name="playlists_fmt">%d playlists</string>
     <string name="scanning">Analyse de votre musique…</string>
     <string name="no_audio">Aucun fichier audio trouvé</string>
-    <string name="back_prefix">‹ Retour</string>
+    <string name="back_prefix">Retour</string>
     <string name="nothing_playing">Aucune lecture</string>
     <string name="tap_to_start">Touchez un titre pour commencer</string>
     <string name="now_playing">EN LECTURE</string>
@@ -49,15 +49,15 @@
     <string name="sort_short_longest">Longs</string>
 
     <string name="sel_count">%d sélectionné(s)</string>
-    <string name="sel_all">☑ Tout</string>
-    <string name="act_add">➕\nPlaylist</string>
-    <string name="act_share">↗\nPartager</string>
-    <string name="act_delete">🗑\nSupprimer</string>
-    <string name="act_remove">➖\nRetirer</string>
+    <string name="sel_all">Tout</string>
+    <string name="act_add">Playlist</string>
+    <string name="act_share">Partager</string>
+    <string name="act_delete">Supprimer</string>
+    <string name="act_remove">Retirer</string>
     <string name="act_add_title">Ajouter à la playlist</string>
 
     <string name="pl_new">Nouvelle playlist</string>
-    <string name="pl_new_card">＋ Nouvelle playlist</string>
+    <string name="pl_new_card">Nouvelle playlist</string>
     <string name="pl_name_hint">Nom de la playlist</string>
     <string name="pl_added_fmt">%1$d titre(s) ajouté(s) à %2$s</string>
     <string name="pl_already">Déjà dans %s</string>
@@ -87,9 +87,9 @@
     <string name="ob_denied_perm">L’accès audio est désactivé. Ouvrez les réglages, touchez Autorisations et autorisez Musique et audio.</string>
     <string name="ob_open_settings">Ouvrir les réglages</string>
     <string name="speed_fmt_default">Vitesse 1.0×</string>
-    <string name="pl_play">▶  Lecture</string>
-    <string name="pl_shuffle">🔀  Aléatoire</string>
-    <string name="pl_automix">✨  AutoMix</string>
+    <string name="pl_play">Lecture</string>
+    <string name="pl_shuffle">Aléatoire</string>
+    <string name="pl_automix">AutoMix</string>
     <string name="pl_meta_fmt">%1$d titres · %2$s</string>
     <string name="dur_hm">%1$d h %2$02d min</string>
     <string name="dur_m">%d min</string>
@@ -99,7 +99,7 @@
     <string name="mix_sec_fmt">%d s</string>
     <string name="mix_chip_off">Mix : off</string>
     <string name="mix_chip_cf_fmt">Fondu %d s</string>
-    <string name="mix_chip_am">AutoMix ✨</string>
+    <string name="mix_chip_am">AutoMix</string>
     <string name="mix_automix_title">AutoMix</string>
     <string name="mix_automix_desc">Les titres s’enchaînent sur la mesure, avec tempo, tonalité et volume accordés. Les silences et les passages parlés sont ignorés. Tout est analysé sur votre téléphone, donc ça marche hors ligne.</string>
     <string name="mix_smart_order">Ordre intelligent (aléatoire AutoMix)</string>
@@ -114,15 +114,15 @@
     <string name="mix_preparing_fmt">Préparation d’AutoMix… %1$d %%</string>
     <string name="set_skip_silence">Passer aussi les silences en lecture normale</string>
     <string name="mix_start_now">Démarrer maintenant</string>
-    <string name="act_queue">⏭\nFile</string>
-    <string name="act_fav">♡\nFavori</string>
-    <string name="act_trans">⇄\nTransition</string>
+    <string name="act_queue">File</string>
+    <string name="act_fav">Favori</string>
+    <string name="act_trans">Transition</string>
     <string name="q_title">File d’attente</string>
     <string name="q_next">Lire ensuite</string>
     <string name="q_add">Ajouter à la file</string>
     <string name="q_added_next">Sera lu ensuite</string>
     <string name="q_added">Ajouté à la file</string>
-    <string name="fav_name">❤ Favoris</string>
+    <string name="fav_name">Favoris</string>
     <string name="fav_added">Ajouté aux favoris</string>
     <string name="fav_removed">Retiré des favoris</string>
     <string name="undo">ANNULER</string>
@@ -143,7 +143,7 @@
     <string name="eq_title">Égaliseur</string>
     <string name="eq_on">Égaliseur activé</string>
     <string name="eq_reset">Réinitialiser</string>
-    <string name="ov_lyrics">♪ Paroles</string>
+    <string name="ov_lyrics">Paroles</string>
     <string name="lyr_none">Aucune parole trouvée pour ce titre</string>
     <string name="lyr_loading">Recherche des paroles…</string>
     <string name="set_lyrics">Dossier des paroles (fichiers .lrc)</string>

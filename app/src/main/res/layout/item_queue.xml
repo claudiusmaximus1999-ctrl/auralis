@@ -64,12 +64,11 @@
         android:textSize="14sp"
         android:visibility="gone" />
 
-    <TextView
+    <ImageView
         android:id="@+id/rowHandle"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        android:layout_width="52dp"
+        android:layout_height="52dp"
         android:padding="14dp"
-        android:text="≡"
-        android:textColor="?attr/cTextMid"
-        android:textSize="26sp" />
+        android:src="@drawable/ic_handle"
+        android:tint="?attr/cTextMid" />
 </LinearLayout>
