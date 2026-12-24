@@ -249,10 +249,10 @@ class Store(context: Context) {
 
     var eqGains: FloatArray
         get() {
-            val parts = (prefs.getString("eq_gains10", "") ?: "").split(",")
-            return FloatArray(10) { parts.getOrNull(it)?.toFloatOrNull() ?: 0f }
+            val parts = (prefs.getString("eq_gains5", "") ?: "").split(",")
+            return FloatArray(5) { parts.getOrNull(it)?.toFloatOrNull() ?: 0f }
         }
-        set(v) = prefs.edit().putString("eq_gains10", v.joinToString(",")).apply()
+        set(v) = prefs.edit().putString("eq_gains5", v.joinToString(",")).apply()
 
     /** Name of the last chosen equalizer preset tile ("custom" when moved by hand). */
     var eqPreset: String

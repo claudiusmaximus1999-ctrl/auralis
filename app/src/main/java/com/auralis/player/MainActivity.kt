@@ -114,12 +114,12 @@ class MainActivity : AppCompatActivity() {
         sleepIdx = 0
     }
 
-    private val defaultColor = 0xFF2A2A2C.toInt()
+    private val defaultColor: Int get() = if (store.theme == 3) 0xFF2A0B5E.toInt() else 0xFF2A2A2C.toInt()
     private val defaultFg = 0xFFE4E4E8.toInt()
     private var overlayFg = 0xFFE4E4E8.toInt()
     private var mixLabel = ""
     private val baseColor: Int get() = if (store.theme == 1) 0xFF000000.toInt() else 0xFF0B0615.toInt()
-    private var overlayColor = defaultColor
+    private var overlayColor = 0xFF2A2A2C.toInt()
     private var lastArtId = -2L
     private var obPermanentDenied = false
     private lateinit var pulse: ObjectAnimator
@@ -372,6 +372,7 @@ class MainActivity : AppCompatActivity() {
             when (store.theme) {
                 1 -> R.style.Theme_Auralis_Amoled
                 2 -> R.style.Theme_Auralis_Light
+                3 -> R.style.Theme_Auralis_Purple
                 else -> R.style.Theme_Auralis
             }
         )
@@ -854,7 +855,7 @@ class MainActivity : AppCompatActivity() {
     ): TextView {
         val tv = TextView(this)
         tv.text = (if (checked == true) "✓  " else if (checked == false) "○  " else "") + label
-        tv.setTextColor(if (checked == true) 0xFF3AA0FF.toInt() else themeColor(R.attr.cTextHi))
+        tv.setTextColor(if (checked == true) themeColor(R.attr.cAccent) else themeColor(R.attr.cTextHi))
         tv.textSize = 16f
         tv.setPadding(dp(4), dp(14), dp(4), dp(14))
         val out = TypedValue()
@@ -948,7 +949,7 @@ class MainActivity : AppCompatActivity() {
             sheet.refill(::fillSettings)
         }
         val themeName = getString(
-            when (store.theme) { 1 -> R.string.theme_amoled; 2 -> R.string.theme_light; else -> R.string.theme_dark }
+            when (store.theme) { 1 -> R.string.theme_amoled; 2 -> R.string.theme_light; 3 -> R.string.theme_purple; else -> R.string.theme_dark }
         )
         sheetRow(body, getString(R.string.set_theme) + ":  " + themeName) {
             sheet.hide { showThemeSheet() }
@@ -966,7 +967,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showThemeSheet() {
-        val names = listOf(R.string.theme_dark, R.string.theme_amoled, R.string.theme_light)
+        val names = listOf(R.string.theme_dark, R.string.theme_amoled, R.string.theme_light, R.string.theme_purple)
         sheet.show(getString(R.string.set_theme)) { body ->
             names.forEachIndexed { i, res ->
                 sheetRow(body, getString(res), checked = store.theme == i) {
@@ -1351,6 +1352,8 @@ class MainActivity : AppCompatActivity() {
         if (overlayOpen) return
         overlayOpen = true
         overlay.animate().cancel()
+        pageArtId = -2L
+        refreshNowPlaying()
         overlay.visibility = View.VISIBLE
         overlay.alpha = 0f
         overlay.translationY = dp(56).toFloat()
@@ -1663,7 +1666,7 @@ class MainActivity : AppCompatActivity() {
         )
         miniBar.background = GradientDrawable().apply {
             setColor(ColorUtils.blendARGB(color, Color.BLACK, 0.12f))
-            cornerRadius = dp(22).toFloat()
+            cornerRadius = dp(30).toFloat()
         }
     }
 
@@ -1741,7 +1744,7 @@ class MainActivity : AppCompatActivity() {
             }
             onTrackChanged(track)
         }
-        if (!pageAnimating && pageArtId != artId) {
+        if (!pageAnimating && (pageArtId != artId || (track != null && ovArt.tag == null))) {
             pageArtId = artId
             ArtLoader.load(this, track, ovArt, 512)
         }
@@ -1830,7 +1833,7 @@ class MainActivity : AppCompatActivity() {
     private fun updateFavHeart(t: Track?) {
         val fav = t != null && store.isFav(t.id)
         ovFav.setImageResource(if (fav) R.drawable.ic_heart_filled else R.drawable.ic_heart_outline)
-        ovFav.imageTintList = ColorStateList.valueOf(if (fav) 0xFF3AA0FF.toInt() else Color.WHITE)
+        ovFav.imageTintList = ColorStateList.valueOf(if (fav) themeColor(R.attr.cAccent) else Color.WHITE)
     }
 
     // ---- per-song transition override ----
@@ -2368,22 +2371,11 @@ class MainActivity : AppCompatActivity() {
 
     // ---- in-app equalizer ----
 
-    private val eqTiles = listOf(
-        Triple("custom", "🎛", R.string.eq_p_custom), Triple("bass", "🔊", R.string.eq_p_bass),
-        Triple("vocal", "🎤", R.string.eq_p_vocal), Triple("treble", "🔔", R.string.eq_p_treble),
-        Triple("normal", "🙂", R.string.eq_p_normal), Triple("pop", "🎶", R.string.eq_p_pop),
-        Triple("electronic", "⚡", R.string.eq_p_electronic), Triple("metal", "🤘", R.string.eq_p_metal),
-        Triple("rnb", "🎩", R.string.eq_p_rnb), Triple("folk", "🪕", R.string.eq_p_folk),
-        Triple("dance", "🕺", R.string.eq_p_dance), Triple("jazz", "🎷", R.string.eq_p_jazz),
-        Triple("classical", "🎻", R.string.eq_p_classical), Triple("latin", "💃", R.string.eq_p_latin)
-    )
-
     private fun showEqSheet() = sheet.show(getString(R.string.eq_title), ::fillEq)
 
-    private fun applyEq(values: FloatArray, preset: String) {
+    private fun applyEq(values: FloatArray) {
         Fx.setAll(values)
         store.eqGains = Fx.gains.copyOf()
-        store.eqPreset = preset
         if (!store.eqOn) {
             store.eqOn = true
             Fx.setOn(true)
@@ -2391,57 +2383,55 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun fillEq(body: LinearLayout) {
-        val head = LinearLayout(this)
-        head.orientation = LinearLayout.HORIZONTAL
-        head.gravity = android.view.Gravity.CENTER_VERTICAL
-        val label = TextView(this)
-        label.text = getString(R.string.eq_on)
-        label.textSize = 15f
-        label.setTextColor(themeColor(R.attr.cTextSoft))
-        head.addView(label, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val sw = androidx.appcompat.widget.SwitchCompat(this)
-        sw.isChecked = store.eqOn
-        sw.setOnCheckedChangeListener { _, on ->
-            store.eqOn = on
-            Fx.setOn(on)
+        sheetRow(body, getString(R.string.eq_on), checked = store.eqOn) {
+            store.eqOn = !store.eqOn
+            Fx.setOn(store.eqOn)
+            sheet.refill(::fillEq)
         }
-        head.addView(sw)
-        body.addView(head, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-
-        val bands = EqBandsView(this)
-        bands.gains = store.eqGains
-        bands.onChange = { _, _ ->
-            applyEq(bands.gains.copyOf(), "custom")
-            if (!sw.isChecked) sw.isChecked = true
-        }
-        bands.onDone = { sheet.refill(::fillEq) }
-        body.addView(bands, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(230)))
-
-        val current = store.eqPreset
-        for (pair in eqTiles.chunked(2)) {
+        val names = arrayOf("60 Hz", "230 Hz", "910 Hz", "3.6 kHz", "12 kHz")
+        val g = store.eqGains
+        for (i in 0 until 5) {
             val row = LinearLayout(this)
             row.orientation = LinearLayout.HORIZONTAL
-            for ((id, _, name) in pair) {
-                val on = id == current
-                val tv = TextView(this)
-                tv.text = getString(name)
-                tv.textSize = 14f
-                tv.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-                tv.gravity = android.view.Gravity.BOTTOM or android.view.Gravity.START
-                tv.setPadding(dp(14), dp(10), dp(10), dp(12))
-                tv.minHeight = dp(76)
-                tv.setBackgroundResource(if (on) R.drawable.bg_tile_sel else R.drawable.bg_tile)
-                tv.setTextColor(if (on) 0xFF151517.toInt() else themeColor(R.attr.cTextSoft))
-                tv.setOnClickListener {
-                    val values = if (id == "custom") store.eqGains else Fx.presets.first { it.first == id }.second.copyOf()
-                    applyEq(values, id)
-                    sheet.refill(::fillEq)
+            row.gravity = android.view.Gravity.CENTER_VERTICAL
+            val label = TextView(this)
+            label.text = names[i]
+            label.textSize = 13f
+            label.setTextColor(themeColor(R.attr.cTextSoft))
+            row.addView(label, LinearLayout.LayoutParams(dp(62), ViewGroup.LayoutParams.WRAP_CONTENT))
+            val bar = SeekBar(this)
+            bar.max = 24
+            bar.progress = (g[i] + 12f).toInt().coerceIn(0, 24)
+            row.addView(bar, LinearLayout.LayoutParams(0, dp(44), 1f))
+            val value = TextView(this)
+            value.textSize = 13f
+            value.gravity = android.view.Gravity.END
+            value.setTextColor(themeColor(R.attr.cTextHi))
+            value.text = "%+d dB".format(bar.progress - 12)
+            row.addView(value, LinearLayout.LayoutParams(dp(58), ViewGroup.LayoutParams.WRAP_CONTENT))
+            bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
+                    value.text = "%+d dB".format(p - 12)
+                    if (fromUser) {
+                        val v = Fx.gains.copyOf()
+                        v[i] = (p - 12).toFloat()
+                        applyEq(v)
+                    }
                 }
-                val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                lp.setMargins(dp(5), dp(5), dp(5), dp(5))
-                row.addView(tv, lp)
-            }
+                override fun onStartTrackingTouch(sb: SeekBar?) {}
+                override fun onStopTrackingTouch(sb: SeekBar?) {}
+            })
             body.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        Fx.presets.forEach { (name, values) ->
+            sheetRow(body, name) {
+                applyEq(values.copyOf())
+                sheet.refill(::fillEq)
+            }
+        }
+        sheetRow(body, "↺  " + getString(R.string.eq_reset)) {
+            applyEq(FloatArray(5))
+            sheet.refill(::fillEq)
         }
     }
 

@@ -22,6 +22,9 @@
         <item name="cCheckOff">#636366</item>
         <item name="cLine">#33FFFFFF</item>
         <item name="cHandle">#55FFFFFF</item>
+        <item name="cAccent">#3AA0FF</item>
+        <item name="cAccent2">#1F7FEF</item>
+        <item name="cAccentDim">#1F3350</item>
     </style>
 
     <style name="Theme.Auralis.Amoled" parent="Theme.Auralis">
@@ -71,6 +74,33 @@
         <item name="cCheckOff">#A5A5AB</item>
         <item name="cLine">#33000000</item>
         <item name="cHandle">#55000000</item>
+        <item name="cAccent">#2A8BF2</item>
+        <item name="cAccent2">#1F6FD0</item>
+        <item name="cAccentDim">#D6E6FB</item>
+    </style>
+
+    <style name="Theme.Auralis.Purple" parent="Theme.Auralis">
+        <item name="colorPrimary">#7C4DFF</item>
+        <item name="colorPrimaryDark">#0B0615</item>
+        <item name="colorAccent">#FF3D8B</item>
+        <item name="android:statusBarColor">#1A0B3A</item>
+        <item name="android:navigationBarColor">#0B0615</item>
+        <item name="cBg1">#1A0B3A</item>
+        <item name="cBg0">#0B0615</item>
+        <item name="cSurface">#2A1B4D</item>
+        <item name="cSurface2">#1A1030</item>
+        <item name="cSurface3">#2E1F55</item>
+        <item name="cSheet">#1E1238</item>
+        <item name="cMini">#241649</item>
+        <item name="cMiniStroke">#4A2F8F</item>
+        <item name="cTextSoft">#E6DBFF</item>
+        <item name="cTextMid">#B9A9E0</item>
+        <item name="cTextLow">#9E8FBF</item>
+        <item name="cHint">#8878AC</item>
+        <item name="cCheckOff">#6A5A99</item>
+        <item name="cAccent">#FF3D8B</item>
+        <item name="cAccent2">#7C4DFF</item>
+        <item name="cAccentDim">#3A2468</item>
     </style>
 
     <style name="TabText">

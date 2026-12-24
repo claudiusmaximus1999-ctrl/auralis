@@ -15,4 +15,7 @@
     <attr name="cCheckOff" format="color" />
     <attr name="cLine" format="color" />
     <attr name="cHandle" format="color" />
+    <attr name="cAccent" format="color" />
+    <attr name="cAccent2" format="color" />
+    <attr name="cAccentDim" format="color" />
 </resources>

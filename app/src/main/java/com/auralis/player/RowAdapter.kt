@@ -121,10 +121,10 @@ class RowAdapter : RecyclerView.Adapter<RowAdapter.VH>() {
         val id = r.trackId
         val current = id != null && id == playingId
         val isSelected = id != null && selected.contains(id)
-        holder.title.setTextColor(if (current) Color.parseColor("#3AA0FF") else holder.itemView.context.themeColor(R.attr.cTextHi))
+        holder.title.setTextColor(if (current) holder.itemView.context.themeColor(R.attr.cAccent) else holder.itemView.context.themeColor(R.attr.cTextHi))
         if (holder.check != null) {
             holder.itemView.setBackgroundColor(
-                if (isSelected) Color.parseColor("#333AA0FF") else Color.TRANSPARENT
+                if (isSelected) androidx.core.graphics.ColorUtils.setAlphaComponent(holder.itemView.context.themeColor(R.attr.cAccent), 0x33) else Color.TRANSPARENT
             )
         }
         holder.handle?.let { h ->
